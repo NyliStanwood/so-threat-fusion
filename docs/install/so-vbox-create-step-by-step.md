@@ -1,6 +1,6 @@
 # `1.so-vbox-create.sh`, Step by Step (Validate and Undo for Every Change)
 
-**Script:** [scripts/1.so-vbox-create.sh](scripts/1.so-vbox-create.sh)  
+**Script:** [install/security-onion/1.so-vbox-create.sh](../../install/security-onion/1.so-vbox-create.sh)  
 **Guide:** [SO-plan-for-upm-server-VirtualBox.md](SO-plan-for-upm-server-VirtualBox.md) (this file replaces its Step 2 when you'd rather go one command at a time)  
 **Where:** on the server, `ssh marylin@b5g-bigtwin02.dit.upm.es`, as `marylin`, **no `sudo`**
 

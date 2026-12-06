@@ -15,7 +15,7 @@ Security Onion handles ingestion, normalization, storage, and alerting. This pro
 - Ollama with Mistral 7B pulled locally
 - OpenAI API key (for GPT-4o comparison)
 
-## Proposed Repository Structure
+## Repository Structure
 
 ```
 so-threat-fusion/
@@ -37,10 +37,10 @@ so-threat-fusion/
 │
 ├── docs/                   # Architecture diagrams, gap analysis, thesis chapters
 │
-├── Planning.md
+├── to-do/                 # Planning.md, plan-SO-lab.md, per-phase to-do lists
 └── CLAUDE.md
 ```
 
 ## Status
 
-Planning complete. Implementation not started. See [Planning.md](Planning.md) for the phase-by-phase plan.
+Planning complete. Implementation not started. See [to-do/Planning.md](to-do/Planning.md) for the phase-by-phase plan.

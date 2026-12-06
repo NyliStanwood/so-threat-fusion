@@ -41,6 +41,8 @@ On the laptop:
 - Connection to the **UPM VPN**
 - SSH access to the server as `marylin`
 - **TigerVNC Viewer**. The server has the open-source VNC Extension Pack, so Windows Remote Desktop can't connect to the console.
+  - Windows: download **`vncviewer64-1.16.2.exe`**, the 64-bit standalone viewer, which needs no install. `tigervnc64-1.16.2.exe` installs the same viewer, if you want a Start-menu entry. Skip the `winvnc` files (the VNC *server*) and the builds without `64` (32-bit).
+  - Downloads: [SourceForge, stable 1.16.2](https://sourceforge.net/projects/tigervnc/files/stable/1.16.2/) · [GitHub releases](https://github.com/TigerVNC/tigervnc/releases) · [tigervnc.org](https://tigervnc.org/)
 - The SO ISO, unless you download it directly on the server
 
 Connect to the server and check it is ready:
@@ -58,25 +60,37 @@ ssh marylin@b5g-bigtwin02.dit.upm.es
 | Disk space | `df -h ~` | At least 400 GB free on `/` |
 
 > **Shared server:** run every `VBoxManage` command as `marylin`, without `sudo`. VMs belong to the user who creates them. Ask the tutor before making any change that affects the whole host.
+>
+> **What `sudo` allows on this account** (`sudo -l`): only `apt update`, `apt install *`, `apt remove *` and `apt upgrade`. Installing a missing tool (e.g. `p7zip-full`) is possible, but it's a host-wide change. Nothing else (writing outside `~`, services, network) can be done as root.
 
 ---
 
 ## 3. Create the VM
 
-### 3.1 Copy the scripts to the server
+### 3.1 Clone the repository on the server
 
-From the laptop (PowerShell, in the repository root):
-
-```powershell
-scp .\docs\install\scripts\* marylin@b5g-bigtwin02.dit.upm.es:~/
-```
-
-On the server:
+This is the first step. All the scripts are then run from the clone, so nothing needs to be copied from the laptop. On the server:
 
 ```bash
-sed -i 's/\r$//' ~/[0-9].*.sh     # strip Windows line endings, if any
-ls ~/[0-9].*                      # the files of docs/install/scripts
+cd ~
+git clone https://github.com/NyliStanwood/so-threat-fusion.git
+ls ~/so-threat-fusion                          # docs  install  Readme.md
+ls ~/so-threat-fusion/install/security-onion   # the scripts below
 ```
+
+To get the latest version of the scripts and guides later:
+
+```bash
+cd ~/so-threat-fusion
+git fetch origin
+git reset --hard origin/main      # make the clone identical to GitHub
+```
+
+The clone on the server is **read-only**: files are edited on the laptop, pushed to GitHub, then fetched here. `reset --hard` overwrites the clone with GitHub's version, even if the history on GitHub was rewritten (a plain `git pull` then stops with *divergent branches*). It discards any edits or commits made on the server, but doesn't touch untracked files or anything outside the clone, such as `~/isos`.
+
+The repository stores the scripts with LF line endings (`.gitattributes`), so they run as they are: no `sed` to strip Windows line endings is needed.
+
+Scripts in `~/so-threat-fusion/install/security-onion/`:
 
 | Script | Purpose |
 |---|---|
@@ -93,7 +107,7 @@ The account's `sudo` is limited, so the ISO goes in the home folder:
 ```bash
 mkdir -p ~/isos
 cd ~/isos
-bash ~/0.download-so-bash.sh
+bash ~/so-threat-fusion/install/security-onion/0.download-so-bash.sh
 ```
 
 Or copy it from the laptop (PowerShell, in the folder with the ISO):
@@ -107,7 +121,7 @@ scp .\securityonion-2.4.211-20260407.iso marylin@b5g-bigtwin02.dit.upm.es:~/isos
 On the server:
 
 ```bash
-bash ~/1.so-vbox-create.sh
+bash ~/so-threat-fusion/install/security-onion/1.so-vbox-create.sh
 ```
 
 When asked, create a VNC console password. Don't reuse your server password. VNC only uses the first 8 characters.
@@ -136,7 +150,7 @@ To run the creation one command at a time, with a check and an undo for each cha
    ```
 2. On the server, boot the installer:
    ```bash
-   bash ~/2.so-vbox-boot-installer.sh
+   bash ~/so-threat-fusion/install/security-onion/2.so-vbox-boot-installer.sh
    ss -tln | grep 5901          # must show 127.0.0.1:5901, not 0.0.0.0
    ```
 3. Connect **TigerVNC Viewer** to `localhost:5901` with the VNC password.
@@ -251,13 +265,13 @@ When complete, SO displays the web UI URL and login info. **Note the management 
 On the server:
 
 ```bash
-bash ~/3.so-vbox-afterinstall.sh
+bash ~/so-threat-fusion/install/security-onion/3.so-vbox-afterinstall.sh
 ```
 
 If the wizard showed an address other than `10.0.2.4`:
 
 ```bash
-SO_IP=10.0.2.x bash ~/3.so-vbox-afterinstall.sh
+SO_IP=10.0.2.x bash ~/so-threat-fusion/install/security-onion/3.so-vbox-afterinstall.sh
 ```
 
 The script shows ports 8443 and 2222 listening on the server and prints the commands to use from the laptop. Confirm the VM's real address first with `ip -br a` on the console: the wizard's DHCP address isn't always `10.0.2.4`.
@@ -338,7 +352,7 @@ Next time, open the profile from `about:profiles` with **Launch profile in new b
 Run this only after `so-status` shows the services running. On the server:
 
 ```bash
-bash ~/3.so-vbox-afterinstall.sh snapshot
+bash ~/so-threat-fusion/install/security-onion/3.so-vbox-afterinstall.sh snapshot
 ```
 
 Answer `y` at the prompt. The script shuts the VM down cleanly, makes sure the ISO is ejected, takes the `clean-install` snapshot and starts the VM again. It takes no snapshot if the VM hasn't shut down after 10 minutes.
@@ -371,7 +385,7 @@ This snapshot is the reset point for the teaching lab and the TFM scenarios. The
 | Installer stops with `/tmp/part-include: No such file or directory` | No disk is attached. Check with `VBoxManage showvminfo so-standalone --machinereadable \| grep SATA-0-0` |
 | The VM boots the installer again after the OS install | The ISO wasn't ejected ([§4.2](#42-install-the-os)) |
 | `so-status` says no highstate has completed | Wait ([§5.3](#53-check-so-services)) |
-| Port-forward doesn't answer, or `ssh -J` ends with `Connection closed` | Run `bash ~/4.so-vbox-fix-forwards.sh` on the server. It detects the VM's current IP, repoints the forwards and tests them |
+| Port-forward doesn't answer, or `ssh -J` ends with `Connection closed` | Run `bash ~/so-threat-fusion/install/security-onion/4.so-vbox-fix-forwards.sh` on the server. It detects the VM's current IP, repoints the forwards and tests them |
 | `VBoxManage list vms` doesn't show the VM | Run it as `marylin`, without `sudo` |
 
 For the full list and the debugging commands, see [§8 of the plan](SO-plan-for-upm-server-VirtualBox.md#8-troubleshooting).

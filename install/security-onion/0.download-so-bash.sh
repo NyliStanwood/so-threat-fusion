@@ -2,9 +2,9 @@
 
 # This script downloads the Security Onion ISO and verifies its integrity and authenticity.
 # It checks the SHA256 checksum and GPG signature against known values.
-# Example usage:
-#   MINGW64 ~
-#   $ bash /c/Users/<my_user>/Documents/so-threat-fusion/scripts/download-so.sh
+# The ISO is saved in the current folder. Example usage:
+#   On the UPM server (after scp):  mkdir -p ~/isos && cd ~/isos && bash ~/0.download-so-bash.sh
+#   Git Bash (MINGW64) on Windows:  bash /c/Users/<my_user>/Documents/so-threat-fusion/install/security-onion/0.download-so-bash.sh
 
 
 set -euo pipefail

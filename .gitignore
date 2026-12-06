@@ -69,6 +69,7 @@ docs/SO-install-steps-upd.docx
 .claude/settings.local.json
 docs/install/SO+kali-install-NAT Network.pdf
 docs/install/~$+kali-install-NAT Network.docx
+to-do/
 
 # SSH keys: never commit (private key gives access to the UPM server)
 marylin_ssh
