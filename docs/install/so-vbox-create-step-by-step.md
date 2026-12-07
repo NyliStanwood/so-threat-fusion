@@ -48,7 +48,7 @@ Tick each step as you go. If something breaks, undo in **reverse order**, starti
 ```bash
 VM_NAME="so-standalone"
 OS_TYPE="Oracle_64"
-CPUS=16
+CPUS=8
 MEMORY_MB=65536
 DISK_GB=400
 BASE_FOLDER="$HOME/VirtualBox VMs"
@@ -173,18 +173,21 @@ VBoxManage unregistervm "$VM_NAME" --delete
 
 | Setting | Meaning |
 |---|---|
-| `--cpus 16 --memory 65536` | 16 vCPU, 64 GB RAM |
+| `--cpus 8 --memory 65536` | 8 vCPU, 64 GB RAM. The first install used 16 vCPU and suffered soft lockups (see the note below the table) |
 | `--ioapic on` | Required for more than one CPU |
 | `--pae on` | Exposes PAE/NX to the guest |
 | `--rtcuseutc on` | Hardware clock in UTC (Linux standard) |
 | `--paravirtprovider kvm` | Linux guests use KVM-style paravirtual clocks (faster, more accurate) |
+| `--nestedpaging on --largepages on` | Hardware memory virtualization, with 2 MB pages for the 64 GB of guest RAM (less overhead) |
 | `--graphicscontroller vmsvga --vram 16` | Standard Linux display, 16 MB is plenty for a text installer |
 | `--boot1 dvd --boot2 disk` | Boot the ISO first; once the disk has an OS, detach the ISO (guide Step 6) |
+
+> **Why 8 vCPU, large pages and the host I/O cache (Step 8):** the first install (2026-11-07) used 16 vCPU and default VBox settings. After a few weeks, SO had a load average of about 150. Inside the guest, the CPU time went to disk wait (`wa` 46%) and hardware interrupts (`hi` 29%). Zeek wasn't running, nginx was unhealthy, and the SOC login returned 401. `dmesg` showed `soft lockup - CPU#5 stuck` almost every day. Meanwhile the host was nearly idle (load 2.9 on 128 CPUs), and the VM process used only about 250% CPU. The bottleneck was VirtualBox's emulation, not a lack of resources. Fewer vCPUs, large pages and the host I/O cache all reduce that overhead. Logs: `docs/useful/logs/` (not committed). Decision recorded in [to-do-fase-0.md](../../to-do/to-do-fase-0.md).
 
 ✅ **Before:** record the current values, so undo has something to go back to.
 ```bash
 VBoxManage showvminfo "$VM_NAME" --machinereadable \
-  | grep -E '^(cpus|memory|ioapic|pae|rtcuseutc|paravirtprovider|graphicscontroller|vram|boot[1-4])=' \
+  | grep -E '^(cpus|memory|ioapic|pae|rtcuseutc|paravirtprovider|nestedpaging|largepages|graphicscontroller|vram|boot[1-4])=' \
   | tee ~/so-step5-before.txt
 ```
 
@@ -194,6 +197,7 @@ VBoxManage modifyvm "$VM_NAME" \
   --cpus "$CPUS" --memory "$MEMORY_MB" \
   --ioapic on --pae on --rtcuseutc on \
   --paravirtprovider kvm \
+  --nestedpaging on --largepages on \
   --graphicscontroller vmsvga --vram 16 \
   --boot1 dvd --boot2 disk --boot3 none --boot4 none
 ```
@@ -201,15 +205,15 @@ VBoxManage modifyvm "$VM_NAME" \
 ✅
 ```bash
 VBoxManage showvminfo "$VM_NAME" --machinereadable \
-  | grep -E '^(cpus|memory|ioapic|pae|rtcuseutc|paravirtprovider|graphicscontroller|vram|boot[1-4])='
+  | grep -E '^(cpus|memory|ioapic|pae|rtcuseutc|paravirtprovider|nestedpaging|largepages|graphicscontroller|vram|boot[1-4])='
 ```
-Expected: `cpus=16`, `memory=65536`, `ioapic="on"`, `pae="on"`, `rtcuseutc="on"`, `paravirtprovider="kvm"`, `graphicscontroller="vmsvga"`, `vram=16`, `boot1="dvd"`, `boot2="disk"`, `boot3="none"`, `boot4="none"`.
+Expected: `cpus=8`, `memory=65536`, `ioapic="on"`, `pae="on"`, `rtcuseutc="on"`, `paravirtprovider="kvm"`, `nestedpaging="on"`, `largepages="on"`, `graphicscontroller="vmsvga"`, `vram=16`, `boot1="dvd"`, `boot2="disk"`, `boot3="none"`, `boot4="none"`.
 
 ↩️ Set each value back to what `~/so-step5-before.txt` shows. For a fresh VM, these were the defaults:
 ```bash
 cat ~/so-step5-before.txt
 VBoxManage modifyvm "$VM_NAME" --cpus 1 --memory 128 --ioapic off --pae off --rtcuseutc off \
-  --paravirtprovider default --graphicscontroller vboxvga --vram 8 \
+  --paravirtprovider default --largepages off --graphicscontroller vboxvga --vram 8 \
   --boot1 floppy --boot2 dvd --boot3 disk --boot4 none
 ```
 Adjust the command if your before-file shows other values. To change only one setting (e.g. less RAM), re-run `modifyvm` with just that option, e.g. `--memory 32768`.
@@ -286,18 +290,19 @@ VBoxManage closemedium disk "$DISK" --delete
 
 ## Step 8 — Add the SATA controller
 
-ℹ️ Adds a SATA (AHCI) controller for the disk (port 0). The DVD goes on a separate IDE controller in Step 10.
+ℹ️ Adds a SATA (AHCI) controller for the disk (port 0), with the **host I/O cache on**: Elasticsearch writes all the time, and without the cache the first install stalled on disk. The DVD goes on a separate IDE controller in Step 10.
 
 ▶️
 ```bash
-VBoxManage storagectl "$VM_NAME" --name SATA --add sata --controller IntelAhci --portcount 1
+VBoxManage storagectl "$VM_NAME" --name SATA --add sata --controller IntelAhci --portcount 1 --hostiocache on
 ```
 
 ✅
 ```bash
 VBoxManage showvminfo "$VM_NAME" | grep -A5 "^Storage Controller Name"
+grep -o 'name="SATA"[^>]*useHostIOCache="[a-z]*"' "$BASE_FOLDER/$VM_NAME/$VM_NAME.vbox"
 ```
-Expected: `Name (0): SATA`, `Type (0): IntelAhci`, `Port Count (0): 1`, `Bootable (0): on`. `Max Port Count (0): 30` is the most ports the AHCI type supports, not the number you set. (The first run on 2026-11-07 used `--portcount 2`: harmless, port 1 just stays empty.)
+Expected: `Name (0): SATA`, `Type (0): IntelAhci`, `Port Count (0): 1`, `Bootable (0): on`. `Max Port Count (0): 30` is the most ports the AHCI type supports, not the number you set. (The first run on 2026-11-07 used `--portcount 2`: harmless, port 1 just stays empty.) The second line must end in `useHostIOCache="true"`. VBox 6.1's `showvminfo` doesn't show this setting, so it's read from the `.vbox` file. To change it later (VM off): `VBoxManage storagectl "$VM_NAME" --name SATA --hostiocache on|off`.
 
 ↩️ (removes anything still attached to it)
 ```bash
@@ -460,9 +465,9 @@ VBoxManage modifyvm "$VM_NAME" --vrde off --vrdeproperty VNCPassword=
 ▶️ / ✅
 ```bash
 VBoxManage showvminfo "$VM_NAME" --machinereadable \
-  | grep -E '^(cpus|memory|nic[12]|nat-network1|intnet2|nictype[12]|nicpromisc[12]|vrde|vrdeport|vrdeaddress|boot[12]|uartmode1|"SATA-0-0"|"IDE-1-0")='
+  | grep -E '^(cpus|memory|largepages|nic[12]|nat-network1|intnet2|nictype[12]|nicpromisc[12]|vrde|vrdeport|vrdeaddress|boot[12]|uartmode1|"SATA-0-0"|"IDE-1-0")='
 ```
-Expected, among others: `cpus=16`, `memory=65536`, `nic1="natnetwork"`, `nat-network1="so-net"`, `nic2="intnet"`, `intnet2="internal-net"`, `nicpromisc2="allow-all"`, `vrde="on"`, `vrdeport=5901`, `vrdeaddress="127.0.0.1"`, `uartmode1="file,…/so-serial.log"`, plus `SATA-0-0` pointing to the VDI and `IDE-1-0` to the ISO. **If `SATA-0-0` is `"none"`, redo Step 9 before booting.**
+Expected, among others: `cpus=8`, `memory=65536`, `largepages="on"`, `nic1="natnetwork"`, `nat-network1="so-net"`, `nic2="intnet"`, `intnet2="internal-net"`, `nicpromisc2="allow-all"`, `vrde="on"`, `vrdeport=5901`, `vrdeaddress="127.0.0.1"`, `uartmode1="file,…/so-serial.log"`, plus `SATA-0-0` pointing to the VDI and `IDE-1-0` to the ISO. **If `SATA-0-0` is `"none"`, redo Step 9 before booting.**
 
 Next: boot with the guide's [Step 3](SO-plan-for-upm-server-VirtualBox.md#step-3--boot-the-installer-and-open-the-console) (`2.so-vbox-boot-installer.sh`), not a plain `startvm`.
 

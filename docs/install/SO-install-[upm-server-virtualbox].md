@@ -15,8 +15,11 @@
 |---|---|
 | VM name | `so-standalone` |
 | RAM | 64 GB = 65536 MB |
-| CPU cores | 16 |
-| Disk | 400 GB VDI, dynamically allocated |
+| CPU cores | 8 (the first install used 16, see the note below) |
+| Disk | 400 GB VDI, dynamically allocated, SATA with host I/O cache on |
+| VBox tuning | Nested paging + large pages, KVM paravirtualization |
+
+> **Why 8 cores, not 16:** the first install (2026-11-07) used 16 vCPU and default disk settings. After four weeks it had a load average of about 150 and daily `soft lockup` kernel errors. Zeek was down and the SOC login returned 401. Meanwhile the host was nearly idle, so the bottleneck was VirtualBox's emulation overhead, not a lack of CPU. The VM was rebuilt on 2026-12-07 with fewer vCPUs, large pages and the host I/O cache. Details: the note under Step 5 of [so-vbox-create-step-by-step.md](so-vbox-create-step-by-step.md#step-5--cpu-ram-chipset-and-boot-order).
 | Network adapters | 2 |
 
 | Adapter | Mode | Name | Role | Promiscuous |
@@ -99,6 +102,7 @@ Scripts in `~/so-threat-fusion/install/security-onion/`:
 | `2.so-vbox-boot-installer.sh` | Boots the installer with readable output |
 | `3.so-vbox-afterinstall.sh` | Adds the port-forwards, then takes the clean snapshot |
 | `4.so-vbox-fix-forwards.sh` | Detects the VM's current IP and repairs the port-forwards |
+| `so-vbox-delete.sh` | Shuts the VM down cleanly and deletes it, with its snapshots and disk, to start over ([§3.3](#33-run-the-vm-script)) |
 
 ### 3.2 Get the ISO onto the server
 
@@ -130,11 +134,25 @@ When asked, create a VNC console password. Don't reuse your server password. VNC
 
 > ⚠️ **Security:** this password is documented on purpose so the tutor can open the console, and is acceptable only in this isolated lab. In production, keep a randomly generated password in a vault, and use a console with TLS and per-user login. See [§11 of the plan](SO-plan-for-upm-server-VirtualBox.md#11-security-lab-shortcuts-vs-production-practice).
 
-The script ends by checking that the disk is attached to SATA port 0. It stops if the VM already exists. To start over:
+The script ends by checking that the disk is attached to SATA port 0 and that the host I/O cache is on. It stops if the VM already exists.
+
+**To start over** (deletes the VM, its snapshots and its 400 GB disk; the NAT Network and its forwards stay):
 
 ```bash
-VBoxManage unregistervm so-standalone --delete
+bash ~/so-threat-fusion/install/security-onion/so-vbox-delete.sh
 ```
+
+The script lists what it will delete and asks you to type the VM name to confirm. It shuts SO down cleanly (up to 10 minutes) and only powers it off if you agree. Then it deletes the VM and checks that nothing is left. `... so-vbox-delete.sh forwards` also removes the `so-web` / `so-ssh` forwards. The same steps by hand:
+
+```bash
+VBoxManage controlvm so-standalone acpipowerbutton            # clean shutdown (SO takes a few minutes)
+for i in $(seq 120); do VBoxManage list runningvms | grep -q '"so-standalone"' || break; sleep 5; done
+VBoxManage list runningvms                                    # so-standalone must be gone; else: controlvm so-standalone poweroff
+VBoxManage unregistervm so-standalone --delete
+VBoxManage list vms; ls ~/"VirtualBox VMs"                    # → no so-standalone
+```
+
+Then run `1.so-vbox-create.sh` again. The SO forwards (`so-ssh`, `so-web`) stay in `so-net`. `3.so-vbox-afterinstall.sh` repoints them after the new install.
 
 To run the creation one command at a time, with a check and an undo for each change, follow [so-vbox-create-step-by-step.md](so-vbox-create-step-by-step.md) instead.
 
@@ -387,5 +405,6 @@ This snapshot is the reset point for the teaching lab and the TFM scenarios. The
 | `so-status` says no highstate has completed | Wait ([§5.3](#53-check-so-services)) |
 | Port-forward doesn't answer, or `ssh -J` ends with `Connection closed` | Run `bash ~/so-threat-fusion/install/security-onion/4.so-vbox-fix-forwards.sh` on the server. It detects the VM's current IP, repoints the forwards and tests them |
 | `VBoxManage list vms` doesn't show the VM | Run it as `marylin`, without `sudo` |
+| SOC very slow, login returns 401, `so-status` shows nginx `unhealthy` or Zeek `missing` | In SO, run `uptime` and `vmstat 5 3`, then `sudo dmesg -T \| grep -i 'soft lockup'`. If the load is far above the vCPU count, `wa`/`hi` are high and the host is idle (`uptime` on the server), it's VirtualBox overhead. Check the VM has the §1 settings (8 vCPU, large pages, host I/O cache); see the note under §1 |
 
 For the full list and the debugging commands, see [§8 of the plan](SO-plan-for-upm-server-VirtualBox.md#8-troubleshooting).
