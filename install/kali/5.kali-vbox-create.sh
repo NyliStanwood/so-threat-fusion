@@ -23,7 +23,7 @@ MEMORY_MB=4096
 BASE_FOLDER="$HOME/VirtualBox VMs"
 DL_DIR="$HOME/isos/kali"       # download + extraction folder (no sudo for /mnt/hdd-group1)
 
-NATNET="so-net"                # management + internet: SOC web UI at https://10.0.2.4
+NATNET="so-net"                # management + internet: SOC web UI at https://10.0.2.6
 INTNET="internal-net"          # injection: seen by SO's monitoring NIC
 
 VRDE_PORT=5902                 # Kali console (VNC), bound to 127.0.0.1 only (SO uses 5901)

@@ -27,7 +27,7 @@ Kali has two jobs here: **analyst workstation** (browser to the SOC web UI) and 
 
 | Interface | VirtualBox network | Address | Used for |
 |---|---|---|---|
-| `eth0` | NAT Network `so-net` | DHCP, `10.0.2.x` | Internet, `apt`, SOC web UI at `https://10.0.2.4`, SSH from the laptop |
+| `eth0` | NAT Network `so-net` | DHCP, `10.0.2.x` | Internet, `apt`, SOC web UI at `https://10.0.2.6`, SSH from the laptop |
 | `eth1` | Internal Network `internal-net` | None (or a static lab address) | Injection: everything sent here is seen by SO's monitoring NIC (`enp0s8`) |
 
 | Access | How |
@@ -67,7 +67,7 @@ Kali has two jobs here: **analyst workstation** (browser to the SOC web UI) and 
 | NetworkManager status | `nmcli device status` · `nmcli connection show` |
 | Bring `eth1` up without an IP (for replay) | `sudo ip link set eth1 up`. To keep NetworkManager off it across reboots, see [Kali guide §7.1](../install/kali-install-[upm-server-virtualbox].md#71-make-the-eth1-setting-permanent) |
 | Static address on `eth1` (live attacks against a victim) | `sudo ip addr add <lab-ip>/24 dev eth1` (temporary) or `sudo nmcli connection add type ethernet ifname eth1 con-name internal-net ipv4.method manual ipv4.addresses <lab-ip>/24` (permanent) |
-| Is SO reachable? | `ping -c 3 10.0.2.4` · `curl -kI https://10.0.2.4` |
+| Is SO reachable? | `ping -c 3 10.0.2.6` · `curl -kI https://10.0.2.6` |
 
 Match `eth0`/`eth1` to the VirtualBox NICs by MAC: `ip -br link` in Kali against `VBoxManage showvminfo kali-injector | grep MAC` on the server.
 
@@ -230,7 +230,7 @@ capinfos scenario.pcap                       # how long and how big
 sudo tcpreplay -i eth1 --mbps=10 --stats=5 scenario.pcap
 ```
 
-Then look in SOC (`https://10.0.2.4` in Kali's Firefox) → **Alerts** / **Hunt**. Remember that SO shows the events at the replay time, not the original capture time. For details, see [5.Kali-injection-tools.md](../data-sources/5.Kali-injection-tools.md) and [2.malware-traffic-analysis-pcaps.md](../data-sources/2.malware-traffic-analysis-pcaps.md).
+Then look in SOC (`https://10.0.2.6` in Kali's Firefox) → **Alerts** / **Hunt**. Remember that SO shows the events at the replay time, not the original capture time. For details, see [5.Kali-injection-tools.md](../data-sources/5.Kali-injection-tools.md) and [2.malware-traffic-analysis-pcaps.md](../data-sources/2.malware-traffic-analysis-pcaps.md).
 
 ### 6.3 Handle malware PCAPs safely
 

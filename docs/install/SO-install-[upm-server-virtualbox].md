@@ -32,8 +32,10 @@ The server has no screen, so everything is reached from the laptop through SSH. 
 | Server port | Goes to | Used for |
 |---|---|---|
 | 5901 | VM console (VNC) | Installer and console |
-| 8443 | `10.0.2.4:443` | Dashboard health check used by the scripts |
-| 2222 | `10.0.2.4:22` | SSH into the SO VM, and the SOCKS proxy for the web UI |
+| 8443 | `10.0.2.6:443` | Dashboard health check used by the scripts |
+| 2222 | `10.0.2.6:22` | SSH into the SO VM, and the SOCKS proxy for the web UI |
+
+`10.0.2.6` is SO's management IP on bigtwin02. DHCP chose it at install time, and `3.so-vbox-afterinstall.sh` reserves it for the VM ([§5.1](#51-reserve-the-ip-and-add-the-port-forwards)). On another server it may be different: use the IP shown at the end of the SO setup wizard.
 
 ---
 
@@ -152,7 +154,7 @@ VBoxManage unregistervm so-standalone --delete
 VBoxManage list vms; ls ~/"VirtualBox VMs"                    # → no so-standalone
 ```
 
-Then run `1.so-vbox-create.sh` again. The SO forwards (`so-ssh`, `so-web`) stay in `so-net`. `3.so-vbox-afterinstall.sh` repoints them after the new install.
+Then run `1.so-vbox-create.sh` again. The SO forwards (`so-ssh`, `so-web`) and the DHCP reservation for `so-standalone` stay in `so-net`. `3.so-vbox-afterinstall.sh` repoints the forwards after the new install. The new VM gets new SSH host keys, so the laptop warns *REMOTE HOST IDENTIFICATION HAS CHANGED* on the first connection ([§5.2](#52-log-in-over-ssh)).
 
 To run the creation one command at a time, with a check and an undo for each change, follow [so-vbox-create-step-by-step.md](so-vbox-create-step-by-step.md) instead.
 
@@ -199,11 +201,12 @@ Scrolling kernel messages appear first. Three lines reading `vmwgfx … *ERROR* 
 
 ![Installer screen reading Initial Install Complete, Press Enter to reboot](images/server_04_install_os_complete.jpg)
 
-5. Eject the ISO from the server. The boot order is DVD first, so otherwise the VM would start the installer again:
+5. Eject the ISO from the server. The boot order is DVD first, so otherwise the VM would start the installer again. The installer keeps the virtual DVD locked, so `--forceunmount` is needed. Without it, VBox fails with `VERR_PDM_MEDIA_LOCKED`:
    ```bash
-   VBoxManage storageattach so-standalone --storagectl IDE --port 1 --device 0 --type dvddrive --medium emptydrive
+   VBoxManage storageattach so-standalone --storagectl IDE --port 1 --device 0 --type dvddrive --medium emptydrive --forceunmount
+   VBoxManage showvminfo so-standalone --machinereadable | grep '"IDE-1-0"'    # → "IDE-1-0"="emptydrive"
    ```
-6. Press Enter in TigerVNC to reboot.
+6. Press Enter in TigerVNC to reboot. If the reboot hangs (black screen, no progress after a minute), check that the ISO is out (step 5), then run `VBoxManage controlvm so-standalone reset`. The OS install has already finished at this point, so a reset is safe.
 7. After the restart, log in with the OS user. The SO setup wizard launches automatically.
 
 > **Known issue:** if it already rebooted into the SO boot menu, eject the ISO as above and then run `VBoxManage controlvm so-standalone reset`.
@@ -233,7 +236,7 @@ Work through each screen using arrow keys and Enter. The screens are the same as
 
 **Step 5 — Address assignment**
 - Select: **DHCP**
-- SO will receive an address on `10.0.2.0/24` (expect `10.0.2.4`)
+- SO will receive an address on `10.0.2.0/24`. On bigtwin02 that's `10.0.2.6`, reserved by an earlier run of script 3. On a fresh `so-net` it's usually `10.0.2.4`. A new VM has a new MAC, so after a reinstall without the reservation it can get another address.
 
 **Step 6 — Internet access**
 - Select: **Direct** (no proxy)
@@ -265,7 +268,7 @@ Work through each screen using arrow keys and Enter. The screens are the same as
 **Step 11 — Review and confirm**
 - Review the summary. Verify:
   - Management NIC: the one matching NIC 1
-  - Management IP: `10.0.2.4` (or similar)
+  - Management IP: `10.0.2.6` on bigtwin02 (or whatever DHCP gave, see Step 5)
   - Allowed subnet: `10.0.2.0/24`
 - Confirm with **Yes**.
 - SO installs all services via Salt, which took **20–30 minutes** on the laptop. High CPU activity is normal, and the log can sit at 0% during a package download for some time. This is normal too.
@@ -278,21 +281,33 @@ When complete, SO displays the web UI URL and login info. **Note the management 
 
 ## 5. Post-Install Verification
 
-### 5.1 Add the Port-Forwards
+### 5.1 Reserve the IP and Add the Port-Forwards
 
-On the server:
+On the server, with the VM running:
 
 ```bash
 bash ~/so-threat-fusion/install/security-onion/3.so-vbox-afterinstall.sh
 ```
 
-If the wizard showed an address other than `10.0.2.4`:
+The script:
+1. Reads the VM's IP from VirtualBox's DHCP lease and prints it as `SO management IP`. **It must match the IP from the end of the wizard** (and the `Access the Security Onion web interface at https://...` line on the console login screen).
+2. Reserves that IP for `so-standalone` in the `so-net` DHCP server. SO keeps the address it was installed with and stops working if DHCP ever gives it another one. The reservation is tied to the VM name, so it also applies after a delete and reinstall.
+3. Points the forwards 8443 and 2222 at it, shows both ports listening on the server and prints the commands to use from the laptop.
+
+If the detected IP is wrong, or no lease is found, pass the IP from the wizard:
 
 ```bash
 SO_IP=10.0.2.x bash ~/so-threat-fusion/install/security-onion/3.so-vbox-afterinstall.sh
 ```
 
-The script shows ports 8443 and 2222 listening on the server and prints the commands to use from the laptop. Confirm the VM's real address first with `ip -br a` on the console: the wizard's DHCP address isn't always `10.0.2.4`.
+Check the reservation (VirtualBox 6.1 doesn't print it, so read the config file):
+
+```bash
+grep -A2 'so-standalone' ~/.config/VirtualBox/VirtualBox.xml | grep -i fixedaddress
+# → ... fixedAddress="10.0.2.6" ...
+```
+
+Undo: `VBoxManage dhcpserver modify --network=so-net --vm=so-standalone --nic=1 --remove-config`
 
 ### 5.2 Log In over SSH
 
@@ -300,6 +315,18 @@ From the laptop:
 
 ```powershell
 ssh -J marylin@b5g-bigtwin02.dit.upm.es -p 2222 onionsec@127.0.0.1
+```
+
+**After a reinstall**, this stops with *WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!* and *Host key for [127.0.0.1]:2222 has changed*. That's expected: the new VM generated new SSH host keys, and the laptop still remembers the old VM's key for that address and port. Remove the old key on the laptop, then connect again:
+
+```powershell
+ssh-keygen -R "[127.0.0.1]:2222"
+```
+
+On the next connection, SSH shows the new key's fingerprint and asks to trust it. To be sure it's really SO, compare it with the key on the VM console (VNC, logged in as `onionsec`) before answering `yes`:
+
+```bash
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub     # SHA256:... must match what the laptop shows
 ```
 
 > **Tip:** TigerVNC doesn't let you copy and paste into the VM. Use this SSH session for anything you'd rather paste than type.
@@ -334,7 +361,7 @@ sudo so-status
 
 ### 5.4 Access the SOC Web UI
 
-SO redirects the browser to the address chosen during setup (`https://10.0.2.4`), which the laptop can't reach, so a plain tunnel to `localhost` doesn't work. Use a SOCKS proxy running inside the SO VM instead:
+SO redirects the browser to the address chosen during setup (`https://10.0.2.6`), which the laptop can't reach, so a plain tunnel to `localhost` doesn't work. Use a SOCKS proxy running inside the SO VM instead:
 
 1. From the laptop, open this connection and leave the window open:
    ```powershell
@@ -357,7 +384,7 @@ SO redirects the browser to the address chosen during setup (`https://10.0.2.4`)
 
    ![Firefox Connection Settings with manual proxy, SOCKS host localhost, port 1080, SOCKS v5 and Proxy DNS enabled](images/server_07_firefox_proxy_settings.jpg)
 
-4. Browse to `https://10.0.2.4`, accept the self-signed certificate warning, and log in with the admin email and password from the wizard.
+4. Browse to `https://10.0.2.6`, accept the self-signed certificate warning, and log in with the admin email and password from the wizard.
 
 Next time, open the profile from `about:profiles` with **Launch profile in new browser**. It keeps the proxy settings, but the SSH connection from step 1 must be open.
 
@@ -389,7 +416,7 @@ This snapshot is the reset point for the teaching lab and the TFM scenarios. The
 | Stop SO cleanly | `VBoxManage controlvm so-standalone acpipowerbutton` |
 | Force off (last resort) | `VBoxManage controlvm so-standalone poweroff` |
 | Console | Laptop: `ssh -L 5901:127.0.0.1:5901 marylin@b5g-bigtwin02.dit.upm.es`, then VNC viewer to `localhost:5901` |
-| Web UI | Laptop: `ssh -J marylin@b5g-bigtwin02.dit.upm.es -p 2222 -D 1080 onionsec@127.0.0.1`, then `https://10.0.2.4` in the lab Firefox profile ([§5.4](#54-access-the-soc-web-ui)) |
+| Web UI | Laptop: `ssh -J marylin@b5g-bigtwin02.dit.upm.es -p 2222 -D 1080 onionsec@127.0.0.1`, then `https://10.0.2.6` in the lab Firefox profile ([§5.4](#54-access-the-soc-web-ui)) |
 | SSH into SO | Laptop: `ssh -J marylin@b5g-bigtwin02.dit.upm.es -p 2222 onionsec@127.0.0.1` |
 | Reset to clean install | `VBoxManage controlvm so-standalone poweroff`, then `VBoxManage snapshot so-standalone restore clean-install` |
 
@@ -404,6 +431,8 @@ This snapshot is the reset point for the teaching lab and the TFM scenarios. The
 | The VM boots the installer again after the OS install | The ISO wasn't ejected ([§4.2](#42-install-the-os)) |
 | `so-status` says no highstate has completed | Wait ([§5.3](#53-check-so-services)) |
 | Port-forward doesn't answer, or `ssh -J` ends with `Connection closed` | Run `bash ~/so-threat-fusion/install/security-onion/4.so-vbox-fix-forwards.sh` on the server. It detects the VM's current IP, repoints the forwards and tests them |
+| `ssh -J ... -p 2222` says *REMOTE HOST IDENTIFICATION HAS CHANGED* | Expected after a reinstall (new host keys). On the laptop: `ssh-keygen -R "[127.0.0.1]:2222"`, then connect again and check the fingerprint ([§5.2](#52-log-in-over-ssh)) |
+| SO's IP changed (console shows a different `https://10.0.2.x`) | The reservation from [§5.1](#51-reserve-the-ip-and-add-the-port-forwards) is missing. Run `SO_IP=<the IP SO was installed with> bash .../3.so-vbox-afterinstall.sh`, restart the NAT Network so DHCP reads the reservation ([VBox-useful §5](../useful/VBox-useful.md)), then reboot SO so it asks for an address again |
 | `VBoxManage list vms` doesn't show the VM | Run it as `marylin`, without `sudo` |
 | SOC very slow, login returns 401, `so-status` shows nginx `unhealthy` or Zeek `missing` | In SO, run `uptime` and `vmstat 5 3`, then `sudo dmesg -T \| grep -i 'soft lockup'`. If the load is far above the vCPU count, `wa`/`hi` are high and the host is idle (`uptime` on the server), it's VirtualBox overhead. Check the VM has the §1 settings (8 vCPU, large pages, host I/O cache); see the note under §1 |
 

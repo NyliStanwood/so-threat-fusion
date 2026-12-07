@@ -41,7 +41,7 @@ if [ -f "$DISK" ]; then
   echo "  Disk:      $DISK ($(du -h "$DISK" | cut -f1) used on the host)"
 fi
 [ "${1:-}" = "forwards" ] && echo "  Forwards:  so-web, so-ssh in $NATNET"
-echo "Kept:        NAT Network $NATNET, the ISO, all other VMs"
+echo "Kept:        NAT Network $NATNET (forwards of other VMs, the DHCP reservation for $VM_NAME), the ISO, all other VMs"
 echo
 read -rp "Type the VM name ($VM_NAME) to confirm: " answer
 [ "$answer" = "$VM_NAME" ] || { echo "Cancelled. Nothing was changed."; exit 1; }
@@ -62,6 +62,12 @@ if is_running; then
     sleep 5; waited=$((waited + 5))
   done
   echo "VM is off."
+  # It leaves 'list runningvms' a moment before VirtualBox unlocks it (NS_ERROR_ABORT if too early)
+  for _ in $(seq 1 30); do
+    VBoxManage showvminfo "$VM_NAME" --machinereadable | grep -q '^SessionState="Unlocked"' && break
+    sleep 2
+  done
+  sleep 3
 fi
 
 # --- 2. Delete the VM, its snapshots and the attached disk -------------------

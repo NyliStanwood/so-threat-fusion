@@ -46,7 +46,7 @@ Options: `KALI_VERSION=2026.4` pins the image version (default: the latest), `VN
 
 | Adapter | Mode | Name | Guest name | Promiscuous | Role |
 |---|---|---|---|---|---|
-| NIC 1 | NAT Network | `so-net` (`10.0.2.0/24`, DHCP) | `eth0` | Deny | Internet, SOC web UI (`https://10.0.2.4`), SSH from the laptop |
+| NIC 1 | NAT Network | `so-net` (`10.0.2.0/24`, DHCP) | `eth0` | Deny | Internet, SOC web UI (`https://10.0.2.6`), SSH from the laptop |
 | NIC 2 | Internal Network | `internal-net` | `eth1` | Allow All | Injection (`tcpreplay`, live attacks), seen by SO's `enp0s8` |
 
 Ports on the server, all bound to `127.0.0.1` like the SO ones:
@@ -422,8 +422,8 @@ sudo ip link set eth1 up
 | Test | Where | Command / action | Expected |
 |---|---|---|---|
 | Internet | Kali | `ping -c 3 kali.org` | Replies |
-| SO reachable on `so-net` | Kali | `ping -c 3 10.0.2.4` | Replies |
-| SOC web UI | Kali (VNC) | Firefox → `https://10.0.2.4`, accept the certificate, log in | SOC loads. The allowed subnet `10.0.2.0/24` from the SO wizard covers Kali |
+| SO reachable on `so-net` | Kali | `ping -c 3 10.0.2.6` | Replies |
+| SOC web UI | Kali (VNC) | Firefox → `https://10.0.2.6`, accept the certificate, log in | SOC loads. The allowed subnet `10.0.2.0/24` from the SO wizard covers Kali |
 | Injection reaches SO | Kali + SO | see below | The packets appear on SO's monitoring NIC |
 
 The last test, end to end. In an SSH session on SO:
