@@ -401,17 +401,32 @@ scp -J marylin@b5g-bigtwin02.dit.upm.es -P 2223 .\scenario.pcap kali@127.0.0.1:~
 
 **Where: inside the Kali VM, over SSH** (the `ssh -J ... -p 2223` session above, so you can paste).
 
-A NetworkManager config file keeps `eth1` unmanaged across reboots, so the `clean-install` snapshot (§9) keeps it too:
+Two pieces, so the `clean-install` snapshot (§9) keeps them too:
 
-```bash
-printf '[keyfile]\nunmanaged-devices=interface-name:eth1\n' \
-  | sudo tee /etc/NetworkManager/conf.d/99-unmanaged-eth1.conf
-sudo systemctl reload NetworkManager
-sudo ip link set eth1 up
-```
+1. A NetworkManager config file keeps `eth1` unmanaged across reboots, so NetworkManager never gives it an address:
 
-- **Check:** `nmcli device status` shows `eth1` as `unmanaged`. `ip -br a show eth1` shows `UP` with no IPv4 address. Both stay that way after `sudo reboot`.
-- **Undo:** `sudo rm /etc/NetworkManager/conf.d/99-unmanaged-eth1.conf && sudo systemctl reload NetworkManager`
+   ```bash
+   printf '[keyfile]\nunmanaged-devices=interface-name:eth1\n' \
+     | sudo tee /etc/NetworkManager/conf.d/99-unmanaged-eth1.conf
+   sudo systemctl reload NetworkManager
+   ```
+
+2. A systemd unit brings `eth1` up at boot. Once `eth1` is unmanaged, nothing else does, and after a reboot it stays down: Scapy and `tcpreplay` then fail with `Network is down` (seen on 2026-12-08). The unit also turns IPv6 off on `eth1`. Otherwise Kali sends its own IPv6 neighbour discovery and router solicitations into `internal-net`, and SO captures them as noise:
+
+   ```bash
+   printf '%s\n' '[Unit]' 'Description=eth1 up, no IP (injection NIC, see kali guide 7.1)' \
+     'After=network-pre.target' 'Wants=network-pre.target' '' \
+     '[Service]' 'Type=oneshot' 'RemainAfterExit=yes' \
+     'ExecStartPre=/usr/sbin/sysctl -w net.ipv6.conf.eth1.disable_ipv6=1' \
+     'ExecStart=/usr/sbin/ip link set eth1 up' '' \
+     '[Install]' 'WantedBy=multi-user.target' \
+     | sudo tee /etc/systemd/system/eth1-up.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now eth1-up.service
+   ```
+
+- **Check:** `nmcli device status` shows `eth1` as `unmanaged`. `ip -br a show eth1` shows `UP` (or `UNKNOWN`) with no address at all, IPv6 included. `systemctl is-active eth1-up` → `active`. All three stay that way after `sudo reboot`.
+- **Undo:** `sudo systemctl disable --now eth1-up.service && sudo rm /etc/systemd/system/eth1-up.service /etc/NetworkManager/conf.d/99-unmanaged-eth1.conf && sudo systemctl daemon-reload && sudo systemctl reload NetworkManager`
 
 > Live attacks against a victim on `internal-net` need a static address on `eth1`. The subnet is still an open design point (see the safe-handling notes in [§ 0D of to-do-fase-0.md](../../to-do/to-do-fase-0.md)), so it isn't fixed here.
 
@@ -432,15 +447,18 @@ The last test, end to end. In an SSH session on SO:
 sudo tcpdump -ni enp0s8 icmp
 ```
 
-At the same time on Kali, send packets out of `eth1` without an IP. `ping` needs an address, so use a crafted ICMP packet:
+At the same time on Kali (over SSH, so you can paste), send packets out of `eth1`, which has no IP. `ping` and `hping3` can't do this: they hand the packet to the kernel, which routes it by destination, so it leaves through `eth0` (or `lo`), never `eth1`. Scapy's `sendp` writes the whole Ethernet frame straight onto the interface, the same way `tcpreplay` does:
 
 ```bash
-sudo hping3 -1 -c 5 -I eth1 -a 192.0.2.10 198.51.100.20
+sudo python3 -c 'from scapy.all import *; sendp(Ether(dst="ff:ff:ff:ff:ff:ff")/IP(src="192.0.2.10",dst="198.51.100.20")/ICMP(), iface="eth1", count=5)'
+# → Sent 5 packets.
 ```
 
-`tcpdump` on SO should show the 5 echo requests from `192.0.2.10`. If it does, anything replayed on `eth1` (see [5.Kali-injection-tools.md](../data-sources/5.Kali-injection-tools.md)) reaches Zeek and Suricata.
+`tcpdump` on SO should show 5 `192.0.2.10 > 198.51.100.20: ICMP echo request` lines. Nothing answers them; that's expected. If they appear, anything replayed on `eth1` (see [5.Kali-injection-tools.md](../data-sources/5.Kali-injection-tools.md)) reaches Zeek and Suricata.
 
-> `sudo apt update && sudo apt install -y hping3 tcpreplay` if either tool is missing.
+> `sudo apt update && sudo apt install -y python3-scapy tcpreplay` if either tool is missing.
+>
+> 📝 2026-12-08: the first version of this test used `hping3 -1 -I eth1 ...`. It printed `HPING 198.51.100.20 (lo ...)`: `-I` doesn't force the outgoing interface, and the packets never left on `eth1`.
 
 ---
 
@@ -451,7 +469,9 @@ When §8 passes, shut down cleanly and take the reset point, with the same name 
 ```bash
 VBoxManage controlvm "$VM_NAME" acpipowerbutton
 # wait until it no longer appears in:  VBoxManage list runningvms
-VBoxManage snapshot "$VM_NAME" take clean-install --description "Kali: password changed, SSH on, eth1 unmanaged"
+# then until VirtualBox releases it (taking the snapshot too early fails with NS_ERROR_ABORT):
+VBoxManage showvminfo "$VM_NAME" --machinereadable | grep -E '^(VMState|SessionState)='   # → "poweroff", "Unlocked"
+VBoxManage snapshot "$VM_NAME" take clean-install --description "Kali: password changed, SSH on, eth1 unmanaged + eth1-up unit"
 VBoxManage startvm "$VM_NAME" --type headless
 ```
 
@@ -479,7 +499,8 @@ VBoxManage startvm "$VM_NAME" --type headless
 | Screen resolution stuck / clipboard missing | Expected: VNC has no clipboard and the image's Guest Additions are built for VirtualBox 7. Use SSH (§7) for anything you'd rather paste |
 | `eth0` has no address | `VBoxManage natnetwork list` must show `so-net` enabled. Restart it: `VBoxManage natnetwork stop --netname so-net && VBoxManage natnetwork start --netname so-net`. If `start` says the DHCP server is already running, stop that process (see [VBox-useful.md §5](../useful/VBox-useful.md#5-network)) and start again. This also affects SO, so run `bash ~/so-threat-fusion/install/security-onion/4.so-vbox-fix-forwards.sh` afterwards |
 | `ssh -J ... -p 2223` ends with `Connection closed by UNKNOWN port 65535` | The jump worked, but nothing answered on Kali:22. On the server, run the banner test in §7. In the VNC console, check `ip -br a` (same IP as `KALI_IP`?) and `systemctl is-active ssh`. If it's `inactive`, run `sudo systemctl enable --now ssh`. If it's `failed`, see the reason with `sudo journalctl -u ssh -n 20`. For missing host keys, run `sudo ssh-keygen -A && sudo systemctl restart ssh`. If the IP changed, repeat §7. **If `sshd` is `active`, the IP is right, and the banner test still prints nothing,** the NAT service didn't pick up the new rule. Restart the NAT Network (row below), rerun `4.so-vbox-fix-forwards.sh`, and repeat §7. This fixed it on 2026-12-07 |
-| SO doesn't see the `hping3` packets | Check SO's NIC 2 is on `internal-net` with Allow All, and Kali's NIC 2 is on the same network name: `VBoxManage showvminfo <vm> --machinereadable \| grep intnet2` on both |
+| Scapy or `tcpreplay` on `eth1` fails with `OSError: [Errno 100] Network is down` | `eth1` is down (normal after a reboot without §7.1). Now: `sudo ip link set eth1 up`. For good: the `eth1-up` unit in [§7.1](#71-make-the-eth1-setting-permanent) |
+| SO doesn't see the Scapy packets from §8 | Check SO's NIC 2 is on `internal-net` with Allow All, and Kali's NIC 2 is on the same network name: `VBoxManage showvminfo <vm> --machinereadable \| grep intnet2` on both |
 
 ---
 

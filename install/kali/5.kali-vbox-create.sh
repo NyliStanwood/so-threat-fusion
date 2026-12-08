@@ -250,7 +250,7 @@ From the laptop (UPM VPN on):
   Copy in:  scp -J $SERVER -P $SSH_HOST_PORT <file> kali@127.0.0.1:~/
   Console:  ssh -L $VRDE_PORT:127.0.0.1:$VRDE_PORT $SERVER, then VNC to localhost:$VRDE_PORT
 
-Then check §8 of the guide (SOC from Kali's browser, hping3 on eth1 seen by SO), and run:
+Then check §8 of the guide (SOC from Kali's browser, scapy frames on eth1 seen by SO), and run:
   bash $0 snapshot
 EOF
 }
@@ -266,7 +266,7 @@ take_snapshot() {
     exit 0
   fi
 
-  read -rp "Password changed, SSH on, eth1 unmanaged, §8 tests passed? This powers off Kali. [y/N] " answer
+  read -rp "Password changed, SSH on, eth1 set up (guide 7.1), This powers off Kali. [y/N] " answer
   [ "$answer" = "y" ] || { echo "Cancelled."; exit 1; }
 
   if is_running; then
@@ -279,7 +279,17 @@ take_snapshot() {
     done
   fi
 
-  VBoxManage snapshot "$VM_NAME" take "$SNAPSHOT" --description "Kali: password changed, SSH on, eth1 unmanaged"
+  # The VM leaves 'list runningvms' a moment before VirtualBox unlocks it; acting
+  # too early fails with "Failed to get a console object ... (NS_ERROR_ABORT)" (2026-12-07)
+  echo "Waiting for VirtualBox to release the VM..."
+  local _
+  for _ in $(seq 1 30); do
+    VBoxManage showvminfo "$VM_NAME" --machinereadable | grep -q '^SessionState="Unlocked"' && break
+    sleep 2
+  done
+  sleep 3
+
+  VBoxManage snapshot "$VM_NAME" take "$SNAPSHOT" --description "Kali: password changed, SSH on, eth1 unmanaged + eth1-up unit"
   VBoxManage snapshot "$VM_NAME" list
   VBoxManage startvm "$VM_NAME" --type headless
 }

@@ -65,7 +65,7 @@ Kali has two jobs here: **analyst workstation** (browser to the SOC web UI) and 
 | Listening ports | `sudo ss -tulpn` |
 | Connections in use | `ss -tunp` |
 | NetworkManager status | `nmcli device status` · `nmcli connection show` |
-| Bring `eth1` up without an IP (for replay) | `sudo ip link set eth1 up`. To keep NetworkManager off it across reboots, see [Kali guide §7.1](../install/kali-install-[upm-server-virtualbox].md#71-make-the-eth1-setting-permanent) |
+| Bring `eth1` up without an IP (for replay) | `sudo ip link set eth1 up` (until reboot). To keep it up and unmanaged across reboots (`eth1-up` unit + NetworkManager config), see [Kali guide §7.1](../install/kali-install-[upm-server-virtualbox].md#71-make-the-eth1-setting-permanent) |
 | Static address on `eth1` (live attacks against a victim) | `sudo ip addr add <lab-ip>/24 dev eth1` (temporary) or `sudo nmcli connection add type ethernet ifname eth1 con-name internal-net ipv4.method manual ipv4.addresses <lab-ip>/24` (permanent) |
 | Is SO reachable? | `ping -c 3 10.0.2.6` · `curl -kI https://10.0.2.6` |
 
@@ -141,8 +141,8 @@ The tools most useful in this lab, with one example each. Every example targets 
 | `tcpreplay` | Replay a PCAP onto `eth1` so SO sees it as live traffic | `sudo tcpreplay -i eth1 --mbps=10 scenario.pcap` |
 | `tcprewrite` | Rewrite addresses/MACs in a PCAP before replay | `tcprewrite --infile=in.pcap --outfile=out.pcap --dstipmap=0.0.0.0/0:192.168.50.20` |
 | `capinfos` | Duration, packet count and size of a PCAP | `capinfos scenario.pcap` |
-| `hping3` | Crafted TCP/UDP/ICMP packets | `sudo hping3 -1 -c 5 -I eth1 -a 192.0.2.10 198.51.100.20` |
-| `scapy` | Build any packet in Python | `sudo scapy` → `sendp(Ether()/IP(dst="192.168.50.20")/ICMP(), iface="eth1")` |
+| `hping3` | Crafted TCP/UDP/ICMP packets, routed by the kernel (needs an interface with an IP) | `sudo hping3 -S -p 80 -c 3 <victim-ip>` |
+| `scapy` | Build any packet in Python; `sendp` writes raw frames, so it works on `eth1` without an IP | `sudo scapy` → `sendp(Ether()/IP(dst="192.168.50.20")/ICMP(), iface="eth1")` |
 
 > `tcpreplay` at full speed can drop packets on the capture side. Start with `--mbps=10` (or `--multiplier=1` for the original timing) and compare the counts in SO.
 
@@ -218,10 +218,10 @@ Invoke-AtomicTest T1059.004                       # run it
 sudo tcpdump -ni enp0s8 icmp
 # On Kali:
 sudo ip link set eth1 up
-sudo hping3 -1 -c 5 -I eth1 -a 192.0.2.10 198.51.100.20
+sudo python3 -c 'from scapy.all import *; sendp(Ether(dst="ff:ff:ff:ff:ff:ff")/IP(src="192.0.2.10",dst="198.51.100.20")/ICMP(), iface="eth1", count=5)'
 ```
 
-SO's `tcpdump` must show the 5 packets. If it does, anything replayed on `eth1` reaches Zeek and Suricata.
+SO's `tcpdump` must show the 5 packets. If it does, anything replayed on `eth1` reaches Zeek and Suricata. Don't use `hping3` or `ping` for this: they go through the kernel's routing, so the packets leave on `eth0`, not on `eth1`, which has no IP.
 
 ### 6.2 Replay a scenario PCAP
 
@@ -259,6 +259,7 @@ sudo tcpdump -ni eth1 -w ~/evidence/sent-$(date +%F-%H%M).pcap   # what was actu
 | `apt` can't reach the mirrors | Check `ip r` has a default route via `eth0`, and `ping -c 3 http.kali.org` |
 | `eth1` keeps getting `169.254.x.x` or sending DHCP requests | `sudo nmcli device set eth1 managed no` fixes it until reboot. For a lasting fix, use the config file in [Kali guide §7.1](../install/kali-install-[upm-server-virtualbox].md#71-make-the-eth1-setting-permanent) |
 | `msfconsole`: *database not connected* | `sudo msfdb init`, then `db_status` inside msfconsole |
+| Scapy / `tcpreplay` fails with `Network is down` | `eth1` is down: `sudo ip link set eth1 up`. Check `systemctl is-active eth1-up`; if the unit is missing, add it from [Kali guide §7.1](../install/kali-install-[upm-server-virtualbox].md#71-make-the-eth1-setting-permanent) |
 | `tcpreplay` drops packets / SO counts don't match | Lower the rate (`--mbps=5`) and check `sudo so-status` on SO |
 | Wireshark shows no interfaces | Run it with `sudo`, or add yourself to the group: `sudo usermod -aG wireshark kali`, then log out and in |
 | Screen resolution stuck, no clipboard over VNC | Expected on the server. Use SSH for copy and paste |
