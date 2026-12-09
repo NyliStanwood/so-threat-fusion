@@ -1,5 +1,5 @@
 # Security Onion 2.4 — Feature & Capability Survey
-## Lab Reference Document — Draft 3 (Organized by Layers)
+## Lab Reference Document — Draft 3 (Organized by Component)
 
 **SO version:** 2.4.211  
 **Audience:** University cybersecurity lab students (introductory–intermediate level)  
@@ -13,32 +13,21 @@ Security Onion is an open-source Linux distribution for network security monitor
 
 In this lab, SO runs as a **standalone node**: all components (sensors, storage, and UI) are on one virtual machine.
 
-### How the Layers Fit Together
+### How the Components Fit Together
 
-```
-┌─────────────────────────────────────────────────────────┐
-│  LAYER 4 — DETECTION ENGINEERING                        │
-│  Detections · ATT&CK Navigator · CyberChef · Kibana     │
-├─────────────────────────────────────────────────────────┤
-│  LAYER 3 — SOC WEB UI                                   │
-│  Alerts · Hunt · Dashboards · Cases · PCAP · Onion AI   │
-├───────────────────────┬─────────────────────────────────┤
-│  LAYER 1              │  LAYER 2                        │
-│  NETWORK VISIBILITY   │  HOST VISIBILITY                │
-│  Zeek · Suricata      │  Elastic Agent · Sysmon         │
-│  Logstash · ES        │  Osquery · Elastic Fleet        │
-└───────────────────────┴─────────────────────────────────┘
-              ↑                        ↑
-         Wire traffic           Endpoint telemetry
-```
+SO isn't a stack of layers. It's a set of components that each event passes through, from where it's observed to where an analyst reads it. The sections of this document follow that path.
 
-All data — from every layer — lands in **Elasticsearch**, normalized to the **Elastic Common Schema (ECS)**, and is queryable through Hunt.
+![Data flow through Security Onion: network sensors and host agents feed Logstash and Elasticsearch, which the SOC web UI reads; detection engineering sends rules back](images/so-components.svg)
+
+Detection engineering closes the loop: the Suricata rules you enable or tune go back to the network sensors, and Sigma rules run as queries against Elasticsearch.
+
+All data, from both the sensors and the agents, lands in **Elasticsearch**, normalized to the **Elastic Common Schema (ECS)**, and is queryable through Hunt.
 
 ---
 
-# LAYER 1 — Network Visibility
+# 1 — Network Sensors: What Crosses the Wire
 
-This layer captures and analyzes everything that crosses the monitored network interface. SO's monitoring interface (`enp0s8` in this lab) runs in **promiscuous mode** — it receives all packets on the internal network segment, not just those addressed to the SO VM.
+The network sensors capture and analyze everything that crosses the monitored network interface. SO's monitoring interface (`enp0s8` in this lab) runs in **promiscuous mode** — it receives all packets on the internal network segment, not just those addressed to the SO VM.
 
 ---
 
@@ -153,6 +142,8 @@ event.dataset: suricata.alert AND rule.name: *scan*
 **Origin:** Elastic  
 **Role:** Parse, normalize, and index all events from all sources.
 
+**Note:** this pipeline is shared. It also receives everything the [host agents](#2--host-agents-what-happens-inside-an-endpoint) send.
+
 Students rarely interact with Logstash or Elasticsearch directly — they are the invisible plumbing that makes everything else work.
 
 **Logstash** receives raw log data from Zeek, Suricata, and Elastic Agent, applies parsing rules, and maps every field to the **Elastic Common Schema (ECS)**. This normalization step is why a single Hunt query like `source.ip: 10.0.2.100` returns results from Zeek, Suricata, and Sysmon at the same time.
@@ -170,9 +161,9 @@ In Hunt, select **All Indices** to search across all streams, or narrow to one t
 
 ---
 
-# LAYER 2 — Host Visibility
+# 2 — Host Agents: What Happens Inside an Endpoint
 
-Network sensors only see traffic crossing the wire. To observe what is happening **inside an endpoint** — which processes ran, which files were written, which registry keys changed — SO deploys agents onto the monitored hosts. This layer covers those endpoint telemetry tools.
+Network sensors only see traffic crossing the wire. To observe what is happening **inside an endpoint** — which processes ran, which files were written, which registry keys changed — SO deploys agents onto the monitored hosts. This section covers those agents and the tools that manage them.
 
 ---
 
@@ -257,7 +248,7 @@ event.dataset: windows.sysmon_operational AND event.code: 22
 **Origin:** Elastic  
 **Role:** Centralized management console for all Elastic Agent deployments.
 
-Elastic Fleet is the control plane for the host visibility layer. It shows every enrolled endpoint, its health status, the integration policy applied (including which log sources are collected), and the agent version. Students use it to confirm that the Windows victim VM is enrolled and actively shipping data.
+Elastic Fleet is the control plane for the host agents. It shows every enrolled endpoint, its health status, the integration policy applied (including which log sources are collected), and the agent version. Students use it to confirm that the Windows victim VM is enrolled and actively shipping data.
 
 ![Elastic Fleet agent view showing status, host, and last-activity columns](images/so-elasticfleet.png)
 
@@ -315,9 +306,9 @@ ORDER BY install_date DESC;
 
 ---
 
-# LAYER 3 — The SOC Web UI
+# 3 — The SOC Web UI: Where Analysts Work
 
-The **Security Onion Console (SOC)** is the unified browser-based interface for interacting with all data collected by Layers 1 and 2. It is built on Kibana but extensively customized by the SO team.
+The **Security Onion Console (SOC)** is the unified browser-based interface for interacting with all data collected by the network sensors and the host agents. It is built on Kibana but extensively customized by the SO team.
 
 **Access:** `https://<SO_MANAGEMENT_IP>` — log in with the admin credentials set during SO installation.
 
@@ -470,9 +461,9 @@ SO system configuration surface: user management, sensor tuning, Salt-based comp
 
 ---
 
-# LAYER 4 — Detection Engineering
+# 4 — Detection Engineering: Managing the Rules
 
-Detection Engineering in SO means understanding, tuning, and extending the detection capability — knowing what rules exist, why they fire, how to suppress noise, how to decode attacker payloads, and how to map observed techniques to the ATT&CK framework. This layer covers the tools that support that workflow.
+Detection Engineering in SO means understanding, tuning, and extending the detection capability — knowing what rules exist, why they fire, how to suppress noise, how to decode attacker payloads, and how to map observed techniques to the ATT&CK framework. This section covers the tools that support that workflow.
 
 ---
 
@@ -514,7 +505,7 @@ ATT&CK Navigator is a browser-based tool for mapping which ATT&CK techniques hav
 
 **Lab use:** After running an Atomic Red Team scenario, map every observed technique to the matrix. Compare against SO's detection coverage. The gap is the answer to: *"what would an attacker do that SO would miss?"*
 
-> **TFM connection:** The TFM fusion engine tags each fused event cluster with ATT&CK technique IDs. Navigator is the natural visualization layer for displaying a multi-stage attack chain produced by the fusion engine.
+> **TFM connection:** The TFM fusion engine tags each fused event cluster with ATT&CK technique IDs. Navigator is the natural visualization tool for displaying a multi-stage attack chain produced by the fusion engine.
 
 ---
 
