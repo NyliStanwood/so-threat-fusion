@@ -1,5 +1,5 @@
 # Security Onion 2.4 — Estudio de Funcionalidades y Capacidades
-## Documento de Referencia del Laboratorio — Borrador 3 (Organizado por Capas)
+## Documento de Referencia del Laboratorio — Borrador 3 (Organizado por componentes)
 
 **Versión de SO:** 2.4.x, modo standalone<br>
 **Público:** Estudiantes universitarios de ciberseguridad (nivel intermedio)<br>
@@ -12,32 +12,21 @@
 Security Onion es una distribución de Linux de código abierto para la monitorización de seguridad de red (NSM), detección de intrusiones y gestión de logs. Integra múltiples herramientas en la **Security Onion Console (SOC)**.
 
 
-### Security Onion Layers
+### Cómo encajan los componentes
 
-```
-┌─────────────────────────────────────────────────────────┐
-│  CAPA 4 — INGENIERÍA DE DETECCIÓN                       │
-│  Detections · ATT&CK Navigator · CyberChef · Kibana     │
-├─────────────────────────────────────────────────────────┤
-│  CAPA 3 — INTERFAZ WEB SOC                              │
-│  Alerts · Hunt · Dashboards · Cases · PCAP · Onion AI   │
-├───────────────────────┬─────────────────────────────────┤
-│  CAPA 1               │  CAPA 2                         │
-│  VISIBILIDAD DE RED   │  VISIBILIDAD DE HOST            │
-│  Zeek · Suricata      │  Elastic Agent · Sysmon         │
-│  Logstash · ES        │  Osquery · Elastic Fleet        │
-└───────────────────────┴─────────────────────────────────┘
-              ↑                        ↑
-      Tráfico de red           Telemetría de endpoint
-```
+SO no es una pila de capas, sino un conjunto de componentes por los que pasa cada evento, desde donde se observa hasta donde lo lee el analista. Las secciones de este documento siguen ese recorrido.
+
+![Flujo de datos en Security Onion: los sensores de red y los agentes de host alimentan Logstash y Elasticsearch, que consulta la interfaz web SOC; la ingeniería de detección devuelve las reglas](images/so-components-ES.svg)
+
+La ingeniería de detección cierra el ciclo: las reglas de Suricata que se activan o ajustan vuelven a los sensores de red, y las reglas Sigma se ejecutan como consultas contra Elasticsearch.
 
 Todos los datos se almacenan en Elasticsearch, normalizados utilizando Elastic Common Schema (ECS), y pueden ser cosultados a travez de Elastic Search o Hunt.
 
 ---
 
-# Layer 1 — Network
+# 1 — Sensores de red: lo que cruza el cable
 
-Esta capa captura todos los paquetes que atraviesan la interfaz de red monitoreo de SO (`enp0s_)` en este laboratorio que funciona en **modo promiscuo**). Esta recibe todos los paquetes la red-interal.
+Los sensores de red capturan y analizan todo lo que cruza la interfaz de monitorización de SO (`enp0s8` en este laboratorio). Esta interfaz funciona en **modo promiscuo**: recibe todos los paquetes del segmento de red interna (`internal-net`), no solo los dirigidos a la VM de SO.
 
 ---
 
@@ -149,6 +138,8 @@ event.dataset: suricata.alert AND rule.name: *scan*
 **Origen:** Elastic
 **Función:** Analizar, normalizar e indexar todos los eventos de todas las fuentes.
 
+**Nota:** este pipeline es compartido. También recibe todo lo que envían los [agentes de host](#2--agentes-de-host-lo-que-ocurre-dentro-del-endpoint).
+
 Los estudiantes rara vez interactúan directamente con Logstash o Elasticsearch — son la "fontanería" invisible que hace que todo lo demás funcione.
 
 **Logstash** recibe los datos de log en bruto de Zeek, Suricata y Elastic Agent, aplica reglas de análisis y mapea cada campo al **Elastic Common Schema (ECS)**. Este paso de normalización es la razón por la que una única consulta en Hunt como `source.ip: 10.0.2.100` devuelve resultados de Zeek, Suricata y Sysmon al mismo tiempo.
@@ -166,9 +157,9 @@ En Hunt, selecciona **All Indices** para buscar en todos los streams, o limita l
 
 ---
 
-# CAPA 2 — Visibilidad de Host
+# 2 — Agentes de host: lo que ocurre dentro del endpoint
 
-Los sensores de red solo ven el tráfico que cruza el cable. Para observar qué ocurre **dentro de un endpoint** — qué procesos se ejecutaron, qué archivos se escribieron, qué claves de registro cambiaron — SO despliega agentes en los hosts monitorizados. Esta capa cubre esas herramientas de telemetría de endpoint.
+Los sensores de red solo ven el tráfico que cruza el cable. Para observar qué ocurre **dentro de un endpoint** — qué procesos se ejecutaron, qué archivos se escribieron, qué claves de registro cambiaron — SO despliega agentes en los hosts monitorizados. Esta sección cubre esos agentes y las herramientas que los gestionan.
 
 ---
 
@@ -253,7 +244,7 @@ event.dataset: windows.sysmon_operational AND event.code: 22
 **Origen:** Elastic
 **Función:** Consola de gestión centralizada para todos los despliegues de Elastic Agent.
 
-Elastic Fleet es el plano de control de la capa de visibilidad de host. Muestra cada endpoint inscrito, su estado de salud, la política de integración aplicada (incluyendo qué fuentes de log se recolectan) y la versión del agente. Los estudiantes lo usan para confirmar que la VM víctima de Windows está inscrita y enviando datos activamente.
+Elastic Fleet es el plano de control de los agentes de host. Muestra cada endpoint inscrito, su estado de salud, la política de integración aplicada (incluyendo qué fuentes de log se recolectan) y la versión del agente. Los estudiantes lo usan para confirmar que la VM víctima de Windows está inscrita y enviando datos activamente.
 
 ![Vista de agentes de Elastic Fleet mostrando columnas de estado, host y última actividad](images/so-elasticfleet.png)
 
@@ -311,9 +302,9 @@ ORDER BY install_date DESC;
 
 ---
 
-# CAPA 3 — La Interfaz Web de SOC
+# 3 — La interfaz web de SOC: donde trabaja el analista
 
-La **Security Onion Console (SOC)** es la interfaz unificada basada en navegador para interactuar con todos los datos recolectados por las Capas 1 y 2. Está construida sobre Kibana pero ampliamente personalizada por el equipo de SO.
+La **Security Onion Console (SOC)** es la interfaz unificada basada en navegador para interactuar con todos los datos recolectados por los sensores de red y los agentes de host. Está construida sobre Kibana pero ampliamente personalizada por el equipo de SO.
 
 **Acceso:** `https://<SO_MANAGEMENT_IP>` — inicia sesión con las credenciales de administrador establecidas durante la instalación de SO.
 
@@ -466,9 +457,9 @@ Superficie de configuración del sistema SO: gestión de usuarios, ajuste de sen
 
 ---
 
-# CAPA 4 — Ingeniería de Detección
+# 4 — Ingeniería de detección: gestión de las reglas
 
-La Ingeniería de Detección en SO significa entender, ajustar y ampliar la capacidad de detección — saber qué reglas existen, por qué se activan, cómo suprimir el ruido, cómo decodificar payloads de atacantes y cómo mapear las técnicas observadas al framework ATT&CK. Esta capa cubre las herramientas que dan soporte a ese flujo de trabajo.
+La Ingeniería de Detección en SO significa entender, ajustar y ampliar la capacidad de detección — saber qué reglas existen, por qué se activan, cómo suprimir el ruido, cómo decodificar payloads de atacantes y cómo mapear las técnicas observadas al framework ATT&CK. Esta sección cubre las herramientas que dan soporte a ese flujo de trabajo.
 
 ---
 
@@ -510,7 +501,7 @@ ATT&CK Navigator es una herramienta basada en navegador para mapear qué técnic
 
 **Uso en el laboratorio:** Después de ejecutar un escenario de Atomic Red Team, mapear cada técnica observada en la matriz. Comparar contra la cobertura de detección de SO. La carencia es la respuesta a: *"¿qué haría un atacante que SO pasaría por alto?"*
 
-> **Conexión con el TFM:** El motor de fusión del TFM etiqueta cada clúster de eventos fusionado con IDs de técnicas ATT&CK. Navigator es la capa de visualización natural para mostrar una cadena de ataque multi-etapa producida por el motor de fusión.
+> **Conexión con el TFM:** El motor de fusión del TFM etiqueta cada clúster de eventos fusionado con IDs de técnicas ATT&CK. Navigator es la herramienta de visualización natural para mostrar una cadena de ataque multi-etapa producida por el motor de fusión.
 
 ---
 
