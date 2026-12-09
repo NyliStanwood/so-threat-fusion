@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 644" width="760" height="644" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+  <title id="title">Security Onion components</title>
+  <desc id="desc">Data flow through Security Onion: network sensors and host agents feed the Logstash and Elasticsearch pipeline, which the SOC web UI reads; detection engineering sends Suricata rules back to the sensors and runs Sigma rules as queries against Elasticsearch.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#495057"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c92a2a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="760" height="644" rx="12" fill="#ffffff"/>
+
+  <!-- inputs -->
+  <rect x="60" y="16" width="270" height="52" rx="26" fill="#f1f3f5" stroke="#adb5bd"/>
+  <text x="195" y="38" text-anchor="middle" font-size="14" font-weight="600" fill="#212529">Monitored network</text>
+  <text x="195" y="57" text-anchor="middle" font-size="12" fill="#495057">copy of every packet (SPAN / TAP)</text>
+
+  <rect x="430" y="16" width="270" height="52" rx="26" fill="#f1f3f5" stroke="#adb5bd"/>
+  <text x="565" y="38" text-anchor="middle" font-size="14" font-weight="600" fill="#212529">Monitored endpoints</text>
+  <text x="565" y="57" text-anchor="middle" font-size="12" fill="#495057">e.g. the Windows victim VM</text>
+
+  <line x1="195" y1="68" x2="195" y2="104" stroke="#495057" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="565" y1="68" x2="565" y2="104" stroke="#495057" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- network sensors -->
+  <rect x="60" y="106" width="270" height="104" rx="10" fill="#e7f0fb" stroke="#1c64b4" stroke-width="2"/>
+  <text x="195" y="136" text-anchor="middle" font-size="15" font-weight="700" fill="#1c4f8a">NETWORK SENSORS</text>
+  <text x="195" y="164" text-anchor="middle" font-size="14" fill="#212529">Zeek · Suricata</text>
+  <text x="195" y="188" text-anchor="middle" font-size="14" fill="#212529">full PCAP</text>
+
+  <!-- host agents -->
+  <rect x="430" y="106" width="270" height="104" rx="10" fill="#e8f5ec" stroke="#2b8a3e" stroke-width="2"/>
+  <text x="565" y="136" text-anchor="middle" font-size="15" font-weight="700" fill="#1f6b30">HOST AGENTS</text>
+  <text x="565" y="164" text-anchor="middle" font-size="14" fill="#212529">Elastic Agent · Sysmon</text>
+  <text x="565" y="188" text-anchor="middle" font-size="14" fill="#212529">Osquery · Elastic Fleet</text>
+
+  <!-- merge into pipeline -->
+  <path d="M195 210 V236 H380" fill="none" stroke="#495057" stroke-width="2"/>
+  <path d="M565 210 V236 H380 V262" fill="none" stroke="#495057" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- pipeline + storage -->
+  <rect x="230" y="264" width="300" height="96" rx="10" fill="#f3f0fb" stroke="#6741d9" stroke-width="2"/>
+  <text x="380" y="293" text-anchor="middle" font-size="15" font-weight="700" fill="#5032b0">PIPELINE + STORAGE</text>
+  <text x="380" y="320" text-anchor="middle" font-size="14" fill="#212529">Logstash → Elasticsearch</text>
+  <text x="380" y="343" text-anchor="middle" font-size="12" font-style="italic" fill="#495057">all fields mapped to ECS</text>
+
+  <line x1="380" y1="360" x2="380" y2="396" stroke="#495057" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- SOC web UI -->
+  <rect x="230" y="398" width="300" height="96" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+  <text x="380" y="427" text-anchor="middle" font-size="15" font-weight="700" fill="#b8460a">SOC WEB UI</text>
+  <text x="380" y="454" text-anchor="middle" font-size="14" fill="#212529">Alerts · Hunt · Dashboards</text>
+  <text x="380" y="477" text-anchor="middle" font-size="14" fill="#212529">Cases · PCAP · Onion AI</text>
+
+  <line x1="380" y1="494" x2="380" y2="530" stroke="#495057" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- detection engineering -->
+  <rect x="230" y="532" width="300" height="96" rx="10" fill="#fff0f0" stroke="#c92a2a" stroke-width="2"/>
+  <text x="380" y="561" text-anchor="middle" font-size="15" font-weight="700" fill="#a51f1f">DETECTION ENGINEERING</text>
+  <text x="380" y="588" text-anchor="middle" font-size="14" fill="#212529">Detections · ATT&amp;CK Navigator</text>
+  <text x="380" y="611" text-anchor="middle" font-size="14" fill="#212529">CyberChef · Kibana</text>
+
+  <!-- feedback: rules go back -->
+  <path d="M230 580 H30 V158 H56" fill="none" stroke="#c92a2a" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-red)"/>
+  <text x="20" y="369" text-anchor="middle" font-size="12" fill="#a51f1f" transform="rotate(-90 20 369)">Suricata rules</text>
+
+  <path d="M530 580 H730 V312 H534" fill="none" stroke="#c92a2a" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-red)"/>
+  <text x="744" y="446" text-anchor="middle" font-size="12" fill="#a51f1f" transform="rotate(90 744 446)">Sigma rules (run as queries)</text>
+</svg>

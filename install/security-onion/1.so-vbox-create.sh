@@ -9,7 +9,7 @@ set -euo pipefail
 # --- Settings ---------------------------------------------------------------
 VM_NAME="so-standalone"
 OS_TYPE="Oracle_64"            # list options: VBoxManage list ostypes | grep -i oracle
-CPUS=16
+CPUS=8                         # was 16: soft lockups and load ~150 under VBox 6.1 (2026-12-07)
 MEMORY_MB=65536                # 64 GB
 DISK_GB=400
 BASE_FOLDER="$HOME/VirtualBox VMs"
@@ -26,8 +26,9 @@ VNC_PASSWORD="${VNC_PASSWORD:-}"   # console password; asked for below if not se
 command -v VBoxManage >/dev/null || { echo "VBoxManage not found: is VirtualBox installed?"; exit 1; }
 [ -f "$ISO" ] || { echo "ISO not found: $ISO"; exit 1; }
 if VBoxManage showvminfo "$VM_NAME" >/dev/null 2>&1; then
-  echo "VM '$VM_NAME' already exists. Remove it first with:"
-  echo "  VBoxManage unregistervm $VM_NAME --delete"
+  echo "VM '$VM_NAME' already exists. Nothing was changed."
+  echo "To start over (shuts it down cleanly, then deletes the VM, its snapshots and its disk):"
+  echo "  bash \"$(dirname "$0")/so-vbox-delete.sh\""
   exit 1
 fi
 echo "VirtualBox $(VBoxManage --version)"
@@ -47,6 +48,7 @@ VBoxManage modifyvm "$VM_NAME" \
   --cpus "$CPUS" --memory "$MEMORY_MB" \
   --ioapic on --pae on --rtcuseutc on \
   --paravirtprovider kvm \
+  --nestedpaging on --largepages on \
   --graphicscontroller vmsvga --vram 16 \
   --boot1 dvd --boot2 disk --boot3 none --boot4 none
 
@@ -62,7 +64,8 @@ VBoxManage modifyvm "$VM_NAME" \
 # is the one that installed successfully on bigtwin02 (2026-11-07).
 DISK="$BASE_FOLDER/$VM_NAME/$VM_NAME.vdi"
 VBoxManage createmedium disk --filename "$DISK" --size $((DISK_GB * 1024)) --format VDI   # dynamically allocated
-VBoxManage storagectl "$VM_NAME" --name SATA --add sata --controller IntelAhci --portcount 1
+# Host I/O cache on: Elasticsearch writes constantly, and without it the guest stalled on disk (2026-12-07)
+VBoxManage storagectl "$VM_NAME" --name SATA --add sata --controller IntelAhci --portcount 1 --hostiocache on
 VBoxManage storageattach "$VM_NAME" --storagectl SATA --port 0 --device 0 --type hdd      --medium "$DISK" --nonrotational on
 VBoxManage storagectl "$VM_NAME" --name IDE --add ide --controller PIIX4
 VBoxManage storageattach "$VM_NAME" --storagectl IDE  --port 1 --device 0 --type dvddrive --medium "$ISO"
@@ -91,7 +94,11 @@ fi
 echo
 echo "Created '$VM_NAME':"
 VBoxManage showvminfo "$VM_NAME" --machinereadable \
-  | grep -E '^(cpus|memory|nic[12]|nat-network1|intnet2|nicpromisc[12]|vrde|vrdeport|vrdeaddress|uartmode1|"SATA-0-0"|"IDE-1-0")='
+  | grep -E '^(cpus|memory|nestedpaging|largepages|nic[12]|nat-network1|intnet2|nicpromisc[12]|vrde|vrdeport|vrdeaddress|uartmode1|"SATA-0-0"|"IDE-1-0")='
+
+# VBox 6.1 doesn't show the host I/O cache in showvminfo: read it from the .vbox file
+grep -o 'name="SATA"[^>]*useHostIOCache="[a-z]*"' "$BASE_FOLDER/$VM_NAME/$VM_NAME.vbox" \
+  || echo "WARNING: host I/O cache is not on for the SATA controller"
 
 # Without a disk the SO installer stops with "/tmp/part-include: No such file" (hidden behind the boot splash)
 if ! VBoxManage showvminfo "$VM_NAME" --machinereadable | grep -q "^\"SATA-0-0\"=\"$DISK\""; then

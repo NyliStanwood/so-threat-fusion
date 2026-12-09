@@ -36,6 +36,8 @@ Booting. In about 30-60 s TigerVNC shows the SO warning: type 'yes'.
     VBoxManage controlvm $VM_NAME keyboardputscancode 1d 38 3b bb b8 9d
 - Kernel messages:              tail -f ~/so-serial.log
 - Boot line that was used:      ~/so-bootline.png
-BEFORE the reboot at the end of the install, eject the ISO:
-    VBoxManage storageattach $VM_NAME --storagectl IDE --port 1 --device 0 --type dvddrive --medium emptydrive
+BEFORE the reboot at the end of the install, eject the ISO (the installer locks the
+drive, so --forceunmount is needed, otherwise: VERR_PDM_MEDIA_LOCKED):
+    VBoxManage storageattach $VM_NAME --storagectl IDE --port 1 --device 0 --type dvddrive --medium emptydrive --forceunmount
+If the reboot then hangs:  VBoxManage controlvm $VM_NAME reset
 EOF

@@ -128,7 +128,19 @@ VBoxManage dhcpserver findlease --network=so-net --mac-address="$MAC_ETH0"
 grep -i -A3 "$MAC_ETH0" ~/.config/VirtualBox/so-net-Dhcpd.leases
 ```
 
-SO has a static `10.0.2.4`; Kali gets a DHCP address.
+Both VMs get their address from DHCP. SO has `10.0.2.6`, reserved for it so it never changes (SO breaks if its management IP changes). Kali has whatever DHCP gives it (`10.0.2.5` so far).
+
+### DHCP reservations
+
+`3.so-vbox-afterinstall.sh` reserves SO's IP. The reservation is tied to the VM name and NIC, so it survives deleting and recreating the VM. VirtualBox 6.1 doesn't print it; read the config file:
+
+```bash
+grep -i 'fixedaddress' ~/.config/VirtualBox/VirtualBox.xml
+VBoxManage dhcpserver modify --network=so-net --vm=so-standalone --nic=1 --fixed-address=10.0.2.6   # add / change
+VBoxManage dhcpserver modify --network=so-net --vm=so-standalone --nic=1 --remove-config              # remove
+```
+
+A change takes effect the next time the `so-net` DHCP server starts (restart the NAT Network, below) and the VM asks for an address again (reboot it).
 
 ### Port forwards
 
@@ -180,7 +192,7 @@ ssh -J marylin@b5g-bigtwin02.dit.upm.es -p 2222 onionsec@127.0.0.1   # SO
 ssh -J marylin@b5g-bigtwin02.dit.upm.es -p 2223 kali@127.0.0.1       # Kali
 ```
 
-SOC web UI: add `-D 1080` to the SO command above and open `https://10.0.2.4` in the lab Firefox profile (see §5.4 of the SO guide).
+SOC web UI: add `-D 1080` to the SO command above and open `https://10.0.2.6` in the lab Firefox profile (see §5.4 of the SO guide).
 
 The VNC console asks only for a password, with no username. That password is the VM's **VNC console password** (set when the VM was created), not the guest OS login.
 
