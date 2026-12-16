@@ -454,7 +454,7 @@ sudo python3 -c 'from scapy.all import *; sendp(Ether(dst="ff:ff:ff:ff:ff:ff")/I
 # → Sent 5 packets.
 ```
 
-`tcpdump` on SO should show 5 `192.0.2.10 > 198.51.100.20: ICMP echo request` lines. Nothing answers them; that's expected. If they appear, anything replayed on `eth1` (see [5.Kali-injection-tools.md](../data-sources/5.Kali-injection-tools.md)) reaches Zeek and Suricata.
+`tcpdump` on SO should show 5 `192.0.2.10 > 198.51.100.20: ICMP echo request` lines. Nothing answers them; that's expected. If they appear, anything replayed on `eth1` (see [0.1.Kali-injection-tools.md](../data-sources/0.1.Kali-injection-tools.md)) reaches Zeek and Suricata.
 
 > `sudo apt update && sudo apt install -y python3-scapy tcpreplay` if either tool is missing.
 >

@@ -230,7 +230,7 @@ capinfos scenario.pcap                       # how long and how big
 sudo tcpreplay -i eth1 --mbps=10 --stats=5 scenario.pcap
 ```
 
-Then look in SOC (`https://10.0.2.6` in Kali's Firefox) → **Alerts** / **Hunt**. Remember that SO shows the events at the replay time, not the original capture time. For details, see [5.Kali-injection-tools.md](../data-sources/5.Kali-injection-tools.md) and [2.malware-traffic-analysis-pcaps.md](../data-sources/2.malware-traffic-analysis-pcaps.md).
+Then look in SOC (`https://10.0.2.6` in Kali's Firefox) → **Alerts** / **Hunt**. Remember that SO shows the events at the replay time, not the original capture time. For details, see [0.1.Kali-injection-tools.md](../data-sources/0.1.Kali-injection-tools.md) and [1.malware-traffic-analysis-pcaps.md](../data-sources/1.malware-traffic-analysis-pcaps.md).
 
 ### 6.3 Handle malware PCAPs safely
 

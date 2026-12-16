@@ -10,7 +10,7 @@
 
 ## 0. Before you start
 
-1. **Get some traffic in.** An empty sensor shows nothing. Either replay a PCAP from Kali (`sudo tcpreplay -i eth1 --mbps=10 scenario.pcap`, so events get the replay time), or import one on SO with `sudo so-import-pcap file.pcap`, which keeps the original capture time. With an import, set Hunt's time range to the capture date. Sources: [2.malware-traffic-analysis-pcaps.md](../data-sources/2.malware-traffic-analysis-pcaps.md).
+1. **Get some traffic in.** An empty sensor shows nothing. Either replay a PCAP from Kali (`sudo tcpreplay -i eth1 --mbps=10 scenario.pcap`, so events get the replay time), or import one on SO with `sudo so-import-pcap file.pcap`, which keeps the original capture time. With an import, set Hunt's time range to the capture date. Sources: [1.malware-traffic-analysis-pcaps.md](../data-sources/1.malware-traffic-analysis-pcaps.md).
 2. **Set the time range first.** Most "no results" problems come from the time picker.
 3. **Learn the two Hunt operators.** Most hunting is a filter followed by an aggregation:
    - `| groupby <field> [<field>…]` counts the values. Rare values are often the interesting ones, so sort ascending.
