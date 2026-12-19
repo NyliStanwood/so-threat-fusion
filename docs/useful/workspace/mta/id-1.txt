@@ -1,0 +1,175 @@
+┌──(kali㉿kali)-[~/so-threat-fusion/docs/data-sources/1.malware-traffic-analysis-pcaps]
+└─$ cd ~/so-threat-fusion && git fetch origin && git reset --hard origin/main   # after you push the fix
+cd docs/data-sources/1.malware-traffic-analysis-pcaps && python3 mta-pcaps-analisys.py id-1
+remote: Enumerating objects: 19, done.
+remote: Counting objects: 100% (19/19), done.
+remote: Compressing objects: 100% (8/8), done.
+remote: Total 13 (delta 5), reused 13 (delta 5), pack-reused 0 (from 0)
+Unpacking objects: 100% (13/13), 23.29 KiB | 954.00 KiB/s, done.
+From https://github.com/NyliStanwood/so-threat-fusion
+ + 54dc667...3af223d main       -> origin/main  (forced update)
+HEAD is now at 3af223d data-sources mta pcaps
+id-1: Log4Shell probes on a web server (Log4j (Log4Shell, CVE-2021-44228) exploit attempts and other scanning), https://www.malware-traffic-analysis.net/2022/01/03/index.html
+Already downloaded: /home/kali/lab-data/mta/id-1/2022-01-03-three-days-of-server-probes-including-log4j-attempts.pcap.zip
+SHA-256: 5988f37e3c9501f2704519dd5feb3374e3c36d67c1653720d1d9f6bf3d157758
+  Not in the JSON yet: paste it as "sha256" for id-1 and commit.
+
+=== /home/kali/lab-data/mta/id-1/pcap/2022-01-03-three-days-of-server-probes-including-log4j-attempts.pcap (4.4 MB)
+File name:           /home/kali/lab-data/mta/id-1/pcap/2022-01-03-three-days-of-server-probes-including-log4j-attempts.pcap
+Number of packets:   39 k
+Capture duration:    242041.041640 seconds
+Earliest packet time: 2021-12-31 19:00:13.076985
+Latest packet time:   2022-01-03 14:14:14.118625
+
+  IP conversations (tshark, top 10):
+    89.248.163.155       <-> 198.71.247.91              0 0 bytes       919 49 kB         919 49 kB        55.239762000    238105.2231
+    89.248.163.166       <-> 198.71.247.91              0 0 bytes       892 48 kB         892 48 kB       292.094598000    218622.8336
+    190.0.224.137        <-> 198.71.247.91            296 24 kB         296 24 kB         592 48 kB      6271.280736000    231329.4209
+    89.248.165.248       <-> 198.71.247.91              0 0 bytes       501 27 kB         501 27 kB       795.932391000    240531.9744
+    190.0.224.135        <-> 198.71.247.91            198 16 kB         223 18 kB         421 34 kB      6271.141386000    231328.6173
+    190.0.224.138        <-> 198.71.247.91            198 16 kB         198 16 kB         396 32 kB      6271.550671000    231330.2498
+    2.56.57.136          <-> 198.71.247.91              0 0 bytes       392 21 kB         392 21 kB       397.934250000    228723.9030
+    79.124.62.90         <-> 198.71.247.91              0 0 bytes       350 18 kB         350 18 kB      202056.118919000     39842.3350
+    195.54.160.149       <-> 198.71.247.91            150 22 kB         163 21 kB         313 43 kB      47005.458478000    158885.3155
+    5.188.206.18         <-> 198.71.247.91              0 0 bytes       262 14 kB         262 14 kB      4108.591853000    237315.5284
+
+  Offline Suricata alerts:
+       73 x SURICATA UDPv4 invalid checksum  (2200075)
+       13 x SURICATA STREAM 3way handshake excessive different SYNs  (2210063)
+       10 x ET SCAN Zmap User-Agent (Inbound)  (2029054)
+        8 x SURICATA Applayer Mismatch protocol both directions  (2260000)
+        6 x SURICATA STREAM 3way handshake SYNACK with wrong ack  (2210007)
+        5 x ET SCAN Mirai Variant User-Agent (Inbound)  (2029022)
+        4 x SURICATA HTTP missing Host header  (2221014)
+        3 x SURICATA QUIC error on data  (2231001)
+        3 x ET SCAN JAWS Webserver Unauthenticated Shell Command Execution  (2030093)
+        2 x SURICATA ICMPv4 invalid checksum  (2200076)
+        1 x SURICATA HTTP URI terminated by non-compliant character  (2221029)
+        1 x SURICATA HTTP METHOD terminated by non-compliant character  (2221030)
+        1 x SURICATA Applayer Detect protocol only one direction  (2260002)
+        1 x SURICATA HTTP request field missing colon  (2221002)
+        1 x SURICATA HTTP Host header invalid  (2221028)
+    Full logs: /home/kali/lab-data/mta/id-1/suricata (fast.log, eve.json)
+
+  Expected alerts:
+    MISSING log4j: 0 alert(s)
+
+
+
+
+┌──(kali㉿kali)-[~/so-threat-fusion/docs/data-sources/1.malware-traffic-analysis-pcaps]
+└─$ cd ~/so-threat-fusion/docs/data-sources/1.malware-traffic-analysis-pcaps
+python3 mta-ingestion.py id-1
+Running: sudo tcpreplay -i eth1 --mbps=10 /home/kali/lab-data/mta/id-1/pcap/2022-01-03-three-days-of-server-probes-including-log4j-attempts.pcap
+[sudo] password for kali: 
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 1 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 2 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 43 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 44 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 47 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 48 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 61 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 62 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 95 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 96 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 97 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 98 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 127 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 128 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 129 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 130 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 161 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 162 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 166 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 167 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 326 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 327 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 406 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 407 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 455 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 456 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 505 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 506 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 509 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 510 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 603 needs at least 62 bytes for ICMP header but only 44 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 604 needs at least 62 bytes for ICMP header but only 44 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 638 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 639 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 664 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 665 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 690 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 691 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+flow_decode: packet 746 needs at least 62 bytes for ICMP header but only 50 available
+Warning in flows.c:flow_decode() line 300:
+....
+Warning in txring.c:txring_put() line 104:
+[!] 632 bytes from 2680 packet truncated
+
+Warning in send_packets.c:send_packets() line 580:
+Unable to send packet: Only able to write 2048 bytes out of 2680 bytes total
+Warning in txring.c:txring_put() line 104:
+[!] 846 bytes from 2894 packet truncated
+.....
+
+Warning in txring.c:txring_put() line 98:
+TP_STATUS_WRONG_FORMAT occures O_o. Frame 1328, pkt len 54
+
+Warning in txring.c:txring_put() line 98:
+TP_STATUS_WRONG_FORMAT occures O_o. Frame 1328, pkt len 54
+
+Warning in txring.c:txring_put() line 98:
+TP_STATUS_WRONG_FORMAT occures O_o. Frame 1328, pkt len 54
+
+Warning in txring.c:txring_put() line 98:
+TP_STATUS_WRONG_FORMAT occures O_o. Frame 1328, pkt len 54
+
+Warning in txring.c:txring_put() line 98:
+TP_STATUS_WRONG_FORMAT occures O_o. Frame 1328, pkt len 54
+
+Warning in txring.c:txring_put() line 98:
+TP_STATUS_WRONG_FORMAT occures O_o. Frame 1328, pkt len 54
+
+Warning in txring.c:txring_put() line 98:
+TP_STATUS_WRONG_FORMAT occures O_o. Frame 1328, pkt len 54
+....
+
