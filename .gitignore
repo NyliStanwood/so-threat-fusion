@@ -79,3 +79,5 @@ id_ed25519*
 *.pem
 .claude/settings.local.json
 RTVE/*
+docs/useful/workspace/**/*
+docs/useful/workspace/mta/id-1.txt
