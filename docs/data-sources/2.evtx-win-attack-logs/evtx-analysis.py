@@ -60,6 +60,8 @@ ENTITY_FIELDS = {
     "Command lines": ("CommandLine", "ScriptBlockText"),
     "Hashes": ("Hashes",),
 }
+# Hayabusa's levels, most severe first: sorts the rule list
+LEVELS = {"crit": 0, "critical": 0, "high": 1, "med": 2, "medium": 2, "low": 3, "info": 4, "informational": 4}
 # Values that mean "nothing here": Windows writes "-" for an empty field, and "%%1793" is an
 # unresolved message string that stands for "<value not set>". Counting them would be noise.
 EMPTY = {"", "-", "%%1793", "null", "None"}
@@ -308,8 +310,11 @@ def print_entities(records):
         for group, names in ENTITY_FIELDS.items():
             for name in names:
                 for value in data.get(name, []):
-                    if value.strip() not in EMPTY:
-                        found[group][value.strip()] += 1
+                    # split() + join: line breaks and tabs become one space, so a multi-line
+                    # value (a PowerShell script block, a long command line) prints on one line
+                    value = " ".join(value.split())
+                    if value not in EMPTY:
+                        found[group][value] += 1
     print("\n=== Entities (what the fusion engine can join on)")
     computers = Counter(system(ev)["computer"] for ev in records)
     print("  Computer (System): " + ", ".join(f"{k} ({n})" for k, n in computers.most_common(5)))
@@ -348,20 +353,50 @@ def hayabusa_offline(exe, evtx, out, s, total):
         rows = list(csv.DictReader(f))  # one dict per detection, keyed by the CSV header
     if not rows:
         print("  No detections.")
-    rules = Counter((row.get("Level", ""), row.get("RuleTitle", "")) for row in rows)
+    # One line per rule, with the id to look it up in SO. Hayabusa's RuleID is NOT SO's id:
+    # Hayabusa converts each Sigma rule to its own format and gives it a new id, keeping the
+    # original Sigma id in the rule file under "related: - id: ... type: derived". That original
+    # is SO's so_detection.publicId and the alert's rule.uuid. Hayabusa's own rules ("Proc Exec",
+    # "Log Cleared": RuleFile like Sec_1102_...) have no Sigma original, so SO doesn't have them.
+    derived = sigma_ids(home / "rules", {row.get("RuleFile", "") for row in rows})
+
+    def lookup_id(row):
+        """The Sigma id SO knows (derived), or Hayabusa's RuleID with a * if there's none."""
+        ids = derived.get(row.get("RuleFile", ""))
+        return ids[0] if ids else row.get("RuleID", "") + "*"
+
+    rules = Counter((row.get("Level", ""), row.get("RuleTitle", ""), lookup_id(row)) for row in rows)
     # MitreTags holds technique ids mixed with other tags (tool and group ids such as S0002),
     # separated by "¦". The regex keeps only techniques: T1234 or T1234.567.
     # set(): a rule that lists the same technique twice counts once.
     tags = Counter()
     for row in rows:
         tags.update(set(re.findall(r"T\d{4}(?:\.\d{3})?", row.get("MitreTags", ""))))
-    for (level, title), n in rules.most_common(15):
-        print(f"    {n:>5} x [{level}] {title}")
+    # All rules, most severe first, then most frequent
+    print(f"    {'count':>5}   {'Sigma id (= SO publicId)':<37} [level] title")
+    for (level, title, rule_id), n in sorted(rules.items(), key=lambda x: (LEVELS.get(x[0][0], 9), -x[1])):
+        print(f"    {n:>5} x {rule_id:<37} [{level}] {title}")
+    if any(key[2].endswith("*") for key in rules):
+        print("    * Hayabusa's own rule (no Sigma original): not in SO")
 
-    # Signal vs noise: one event can match several rules, so count distinct events (RecordID)
+    # Signal vs noise: one event can match several rules, so count distinct events (RecordID).
+    # Hayabusa's [info] rules ("Proc Exec", "Logoff", "Kerberos TGT Requested") tag almost every
+    # event by its type: counting them, every record looks like a detection. The signal is the
+    # records that match a rule above [info].
+    signal = [row for row in rows if row.get("Level", "") not in ("info", "informational")]
     if total:
-        hit = len({row.get("RecordID") for row in rows})
-        print(f"\n  Signal vs noise: {hit} of {total} records matched at least one rule")
+        hit = len({row.get("RecordID") for row in signal})
+        any_hit = len({row.get("RecordID") for row in rows})
+        print(f"\n  Signal vs noise: {hit} of {total} records matched a rule above [info]"
+              f" ({any_hit} with the [info] event-type rules)")
+
+    # The ids to look up in SO: the Sigma originals of the rules above [info] (Hayabusa's own
+    # rules can't be there). SO's rule list comes from the export in the Run log
+    # (~/sigma-rules.tsv on SO). The ones SO has go into "so_rules" in the JSON.
+    signal_ids = sorted({i for row in signal for i in derived.get(row.get("RuleFile", ""), [])})
+    if signal_ids:
+        print("  Check these rules in SO (on SO; a missing line = not in SO's ruleset):")
+        print(f"    grep -E '{'|'.join(signal_ids)}' ~/sigma-rules.tsv")
 
     # The file name is the ground truth ("technique" in the JSON). Does any rule agree?
     #   OK      a rule tags this exact technique (T1003.001)
@@ -382,18 +417,42 @@ def hayabusa_offline(exe, evtx, out, s, total):
     if s.get("expect"):
         print("\n  Expected rules (\"expect\" in the JSON):")
         for word in s["expect"]:
-            hits = sum(n for (_, title), n in rules.items() if word.lower() in title.lower())
+            hits = sum(n for (_, title, _), n in rules.items() if word.lower() in title.lower())
             print(f"    {'OK     ' if hits else 'MISSING'} {word}: {hits} detection(s)")
     else:
         print("\n  No \"expect\" list yet: pick keywords from the rule titles above and add them to the JSON.")
 
     # Hayabusa's timestamps look like "2019-01-20 07:00:50.800 +00:00": sorting as text works,
     # and [:19] cuts off the milliseconds and the offset (always +00:00 here, because of TZ=UTC).
-    print("\n  Timeline (first 10 detections, UTC):")
-    for row in sorted(rows, key=lambda x: x.get("Timestamp", ""))[:10]:
+    # The signal rows only, when there are any: otherwise [info] rows fill the 10 lines
+    shown = signal or rows
+    print(f"\n  Timeline (first 10 detections{' above [info]' if signal else ''}, UTC):")
+    for row in sorted(shown, key=lambda x: x.get("Timestamp", ""))[:10]:
         print(f"    {row.get('Timestamp', '')[:19]}  {row.get('Computer', '')[:20]:<20} "
               f"{row.get('EventID', ''):>5}  [{row.get('Level', '')}] {row.get('RuleTitle', '')}")
     print(f"  Full timeline: {out}")
+
+
+def sigma_ids(rules_dir, names):
+    """For each rule file name in `names`: the original Sigma ids it was derived from.
+
+    Hayabusa's converted Sigma rules start like this (rules/sigma/builtin/...):
+        title: Suspicious Process By Web Server Process
+        id: 9d4a00f6-0a22-1f2c-821d-63a1b6f37f56          <- Hayabusa's new id (CSV RuleID)
+        related:
+            - id: 8202070f-edeb-4d31-a010-a26c72ac5600    <- the Sigma id = SO's publicId
+              type: derived
+    A regex instead of a YAML parser: the standard library has none, and this layout is fixed.
+    Files with no "derived" entry (Hayabusa's own rules) get an empty list.
+    """
+    found = {}
+    if not rules_dir.is_dir():
+        return found
+    for path in rules_dir.rglob("*.yml"):
+        if path.name in names and path.name not in found:
+            body = path.read_text(encoding="utf-8", errors="replace")
+            found[path.name] = re.findall(r"-\s*id:\s*([0-9a-fA-F-]{36})\s*\n\s*type:\s*derived", body)
+    return found
 
 
 if __name__ == "__main__":
