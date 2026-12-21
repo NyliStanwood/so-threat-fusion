@@ -2,19 +2,27 @@
 """Import one EVTX-ATTACK-SAMPLES file into Security Onion with so-import-evtx.
 
 Run on the SO VM (so-import-evtx only exists there):
-    python3 evtx-ingestion.py id-4
+    python evtx-ingestion.py evtx-4
 
 Steps: download the file from the pinned commit (or reuse it) and check its SHA-256; stop if SO
 already imported it; check that the sample's Sigma rules (so_rules in the JSON) are enabled;
-run so-import-evtx; wait for the events and print where to find them and whether alerts can come.
+run so-import-evtx --shift <now>; wait for the events and print where to find them and which
+alerts to expect.
 
 Why the rules are checked first: SO imports a file only once (its MD5 is the import.id), and
 ElastAlert only checks events with a recent @timestamp. A rule enabled after the import never
 sees the events.
 
-Why Sysmon files get a warning: SO keeps their original date (2018-2022) as @timestamp, so they
-sit on that old day in Hunt and raise no Sigma alert. Security and PowerShell files are stamped
-at the import time and do alert. (Shifting Sysmon dates: the "EVTX import-now" task, phase 0.)
+Why --shift <now>: so-import-evtx's own option. Its timeshift.py (in the so-pcaptools container)
+moves @timestamp, event.created and Sysmon's UtcTime so the newest event lands at the given date,
+keeping the gaps between events. Without it Sysmon events keep their 2018-2022 date and never
+alert, and Security/PowerShell events all get the same import time. The price: the original
+dates aren't kept anywhere in Elasticsearch (event.created and message are shifted too); they're
+in the evtx-analysis.py output (Hayabusa timeline) and the .evtx itself.
+
+Expected alerts: "so_alerts" in the JSON (publicId -> count), measured on SO on 2026-12-21, with
+"so_alerts_note" saying why the other so_rules don't fire (rules broken in SO, or the
+winlog.provider_name gap of imported files). The script prints them; it doesn't check them.
 
 Files go to ~/lab-data/evtx/<id>/ (the same place evtx-analysis.py uses on Kali).
 Standard library only (Python 3.9+): SO is Salt-managed, nothing is pip-installed there.
@@ -40,7 +48,7 @@ def main():
     samples = data["samples"]
     ids = [x["id"] for x in samples]
     if len(sys.argv) != 2 or sys.argv[1] not in ids:
-        sys.exit(f"usage: python3 {sys.argv[0]} <id>   (one of: {', '.join(ids)})")
+        sys.exit(f"usage: python {sys.argv[0]} <id>   (one of: {', '.join(ids)})")
     s = next(x for x in samples if x["id"] == sys.argv[1])
     print(f"{s['id']}: {s['title']} ({', '.join(s['technique'])}), channel {s['channel']}")
 
@@ -61,9 +69,13 @@ def main():
     content = evtx.read_bytes()
     if len(content) != s["size"]:
         sys.exit(f"Size {len(content)} bytes, expected {s['size']}: delete {evtx} and retry.")
-    if hashlib.sha256(content).hexdigest() != s["sha256"]:
+    sha = hashlib.sha256(content).hexdigest()
+    if not s["sha256"]:  # a sample added before its first download
+        print(f"SHA-256: {sha}\n  Not in the JSON yet: paste it as \"sha256\" for {s['id']} and commit.")
+    elif sha != s["sha256"]:
         sys.exit(f"SHA-256 doesn't match the JSON: delete {evtx} and retry.")
-    print("Size and SHA-256 OK")
+    else:
+        print("Size and SHA-256 OK")
 
     # 2. Already imported? so-import-evtx names the import after the file's MD5 and skips the
     # file when /nsm/import/<md5> exists. Checked here so we can say what to do about it.
@@ -77,25 +89,18 @@ def main():
         print(f"  sudo rm -rf /nsm/import/{import_id}")
         return
 
-    # 3. Sysmon or not: decides the date the events get, and whether alerts can come at all.
-    sysmon = s["channel"].lower().startswith("sysmon")
-    if sysmon:
-        print("\nWARNING: Sysmon file. SO keeps the events' original date (years ago), so:")
-        print("  - they won't show under 'last 24 hours': set the time range to their original day")
-        print("    (printed below, after the import);")
-        print("  - no Sigma alert will come, even with the rule enabled (ElastAlert only checks")
-        print("    recent events). Use the expected detections from evtx-analysis.py (Hayabusa) instead.")
-    else:
-        # Rules only matter when alerts can come. Each id is a Sigma rule's publicId in SO
-        # (the Sigma id evtx-analysis.py prints, not Hayabusa's RuleID). Queried by publicId: SOC's search box also matches pieces of it.
-        if not check_rules(s) and not confirm("Import anyway? Rules enabled later won't see these events. [y/N] "):
-            sys.exit("Nothing imported. Enable the rules in SOC > Detections, then run this again.")
+    # 3. The rules. Each id is a Sigma rule's publicId in SO (the Sigma id evtx-analysis.py
+    # prints, not Hayabusa's RuleID). Queried by publicId: SOC's search box also matches pieces of it.
+    if not check_rules(s) and not confirm("Import anyway? Rules enabled later won't see these events. [y/N] "):
+        sys.exit("Nothing imported. Enable the rules first: python so-enable-detections.py "
+                 + " ".join(s["so_rules"]) + "   (same folder), then run this again.")
 
-    # 4. Import. so-import-evtx prints its own link and time range: for Security and PowerShell
-    # files that range is the original day, which is wrong (the events are stamped now).
+    # 4. Import, shifted so the newest event lands now (whole seconds, UTC: the format
+    # timeshift.py reads). so-import-evtx then prints a link and range for today.
     started = datetime.datetime.now(datetime.timezone.utc)
-    print(f"\nImport started at {started:%Y-%m-%d %H:%M:%S} UTC")
-    rc = subprocess.run(["sudo", "so-import-evtx", str(evtx)]).returncode
+    shift = started.strftime("%Y-%m-%d %H:%M:%S")
+    print(f"\nImport started at {shift} UTC, shifted so the last event is at that time")
+    rc = subprocess.run(["sudo", "so-import-evtx", "--shift", shift, str(evtx)]).returncode
     if rc != 0:
         sys.exit(f"so-import-evtx failed (exit {rc}).")
 
@@ -110,36 +115,39 @@ def main():
         last = count
         time.sleep(10)
     if not count:
-        sys.exit(f"No events yet. Check later in Hunt: import.id:{import_id} (Sysmon: original day; others: now).")
-    first = es(f"logs-import-so/_search?q=import.id:{import_id}&size=1"
-               "&_source_includes=@timestamp,event.created,event.dataset") or {}
-    src = (first.get("hits", {}).get("hits") or [{}])[0].get("_source", {})
-    stamp = src.get("@timestamp", "")
-    created = src.get("event", {}).get("created", "")
-    print(f"{count} events, event.dataset {src.get('event', {}).get('dataset', '?')}")
-    print(f"  @timestamp {stamp}   original time (event.created) {created}")
+        sys.exit(f"No events yet. Check later in Hunt: import.id:{import_id} (time range: today).")
+    # Oldest and newest @timestamp: with the shift, the newest is the import time and the oldest
+    # shows how long the attack took
+    span = es(f"logs-import-so/_search?q=import.id:{import_id}&size=0",
+              {"aggs": {"first": {"min": {"field": "@timestamp"}}, "last": {"max": {"field": "@timestamp"}}}}) or {}
+    aggs = span.get("aggregations", {})
+    oldest = aggs.get("first", {}).get("value_as_string", "")
+    newest = aggs.get("last", {}).get("value_as_string", "")
+    print(f"{count} events, @timestamp from {oldest} to {newest}")
 
-    # 6. Where to look. Decided from the stored @timestamp, not only the JSON's channel, so a
-    # channel not tested yet (System, id-11) is reported as it really came out.
+    # 6. Where to look. Checked against the stored date, in case the shift didn't apply.
     query = f"import.id:{import_id}"
-    old = stamp[:10] < (started - datetime.timedelta(days=1)).date().isoformat()
     print("\nWhere to find them (Hunt or Dashboards):")
     print(f"  query: {query}")
-    if old:
-        day = stamp[:10]
-        print(f"  time range: {day} (the original day, UTC), not the last hours.")
-        print("  Alerts: none expected. The events keep their old date, which ElastAlert doesn't check.")
-        if not sysmon:
-            print(f"  Note: the JSON says channel {s['channel']}, but the events kept their old date.")
-    else:
-        print(f"  time range: from {started:%Y-%m-%d %H:%M} UTC (import time; the original date is only in event.created).")
-        print("  They drop out of 'last 1 hour' an hour after the import.")
-        if s["so_rules"]:
-            print("  Alerts: about 2 minutes after the import, on the Alerts page. Or:")
-            for pid in s["so_rules"]:
-                print(f"    sudo so-elasticsearch-query 'logs-detections.alerts-so/_count?q=rule.uuid:{pid}'")
-        else:
-            print("  Alerts: no so_rules in the JSON for this sample, so none expected from the listed rules.")
+    if newest[:10] < (started - datetime.timedelta(days=1)).date().isoformat():
+        print(f"  time range: {oldest[:10]} to {newest[:10]} (UTC): the shift did NOT apply, the events kept")
+        print("  their original dates. No alerts expected (ElastAlert only checks recent events).")
+        return
+    print(f"  time range: from {oldest[:16].replace('T', ' ')} UTC. They drop out of 'last 1 hour'"
+          " an hour after the import.")
+    print("  Original dates: not in SO (shifted); see evtx-analysis.py's timeline for this sample.")
+    # 7. Expected alerts: from the JSON ("so_alerts": publicId -> count, measured on SO; the note
+    # says why the other rules in so_rules don't fire)
+    expected = s.get("so_alerts", {})
+    print(f"\nExpected alerts in SO: {sum(expected.values())}")
+    for pid, n in expected.items():
+        print(f"  {n} x {pid}")
+    if s.get("so_alerts_note"):
+        print(f"  Note: {s['so_alerts_note']}")
+    if expected:
+        print("They arrive 2 to 5 minutes after the import, one rule at a time (Alerts page). Count per rule:")
+        print(f"  sudo so-elasticsearch-query 'logs-detections.alerts-so/_search?q=event_data.import.id:{import_id}&size=0'"
+              " -XPOST -d '{\"aggs\":{\"r\":{\"terms\":{\"field\":\"rule.uuid\"}}}}' | python -m json.tool")
 
 
 def check_rules(s):
@@ -167,9 +175,13 @@ def check_rules(s):
     return ok
 
 
-def es(path):
-    """GET an Elasticsearch path with SO's own query tool and return the parsed JSON, or None."""
-    r = subprocess.run(["sudo", "so-elasticsearch-query", path], capture_output=True, text=True)
+def es(path, body=None):
+    """Query Elasticsearch with SO's own tool (GET, or POST with a JSON body) and return the
+    parsed answer, or None. so-elasticsearch-query already sends the Content-Type header."""
+    cmd = ["sudo", "so-elasticsearch-query", path]
+    if body is not None:
+        cmd += ["-XPOST", "-d", json.dumps(body)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
     try:
         return json.loads(r.stdout)
     except json.JSONDecodeError:

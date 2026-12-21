@@ -3,7 +3,7 @@
 
 Run inside the Kali VM (the command lines in these logs contain Mimikatz/Meterpreter strings,
 which antivirus on a laptop may quarantine):
-    python evtx-analysis.py id-1
+    python evtx-analysis.py evtx-1
 
 The files (id, repo path, size, SHA-256, technique, event ids, optional expect list) are in
 evtx-selected-samples.json, next to this script, pinned to one commit of the GitHub repo.
