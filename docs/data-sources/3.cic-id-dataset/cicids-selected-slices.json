@@ -47,6 +47,26 @@
       ],
       "expect": ["DOS prompt command Error", "NMAP OS Detection", "Nmap Scripting Engine", "Suspicious inbound to", "SMB-DS IPC$ share access"],
       "so_rules": [],
+      "so_alerts": {
+        "ET MALWARE Windows Microsoft Windows DOS prompt command Error not recognized": 23754,
+        "ET SCAN NMAP OS Detection Probe": 254,
+        "GPL NETBIOS SMB-DS IPC$ share access": 150,
+        "GPL NETBIOS SMB IPC$ unicode share access": 122,
+        "ET SCAN Suspicious inbound to Oracle SQL port 1521": 111,
+        "ET SCAN Suspicious inbound to mySQL port 3306": 111,
+        "ET SCAN Suspicious inbound to MSSQL port 1433": 110,
+        "ET SCAN Suspicious inbound to PostgreSQL port 5432": 110,
+        "ET SCAN Nmap Scripting Engine User-Agent Detected (Nmap Scripting Engine)": 96,
+        "ET SCAN Possible Nmap User-Agent Observed": 96,
+        "ET SCAN NMAP -sS window 1024": 49,
+        "ET SCAN Potential SSH Scan OUTBOUND": 33,
+        "ET SCAN Potential VNC Scan 5800-5820": 28,
+        "ET SCAN Potential SSH Scan": 14,
+        "ET INFO Dropbox.com Offsite File Backup in Use": 6,
+        "ET MALWARE Win32/Suspected Reverse Shell Connection": 5,
+        "GPL EXPLOIT Microsoft cmd.exe banner": 5
+      },
+      "so_alerts_note": "SO, 2026-12-22, hand import e5bed9eee034b8274ba28f19e60c3a51 (the scripted import 2950c346f85892160b70a46960c4600e is the same slice): 25,820 alerts in all; the main rules above, keyed by rule name (sids not collected yet). Not listed: 3 'ET MALWARE Windows dir ... DOS prompt command exit OUTBOUND', 1 ET CINS poor-reputation IP and 1 phishing-redirect rule, polyfill.io 5 + 3 (today's intel on 2017 traffic), and ET INFO background. Offline (EXTERNAL_NET=any) matches within a few alerts on the attack rules (cmd.exe 23,756, NMAP OS 254, Nmap UA 96/96, IPC$ 150/122); the four database-port rules fire 10-20 more in SO (ruleset version). Offline's 220 k SURICATA checksum alerts are decoder noise SO keeps off. Per ground-truth rule: scan round 1 6 alerts, round 2 28, round 3 ~1,150; the Mac .25's session 0.",
       "notes": "Multi-stage: Dropbox download on .8 (encrypted, not visible), Meterpreter .8 -> 205.174.165.73, earlier attempts from .9, Python Meterpreter on the Mac .25 (port 444, missed by CIC's labels), port scans from .8. Two different IPC$ rules fire here: 'GPL NETBIOS SMB-DS IPC$ share access' (150, all from .8's scan round 3: nmap's SMB scripts) and 'GPL NETBIOS SMB IPC$ unicode share access' (122; also 38/h on benign cic-10, so background). The expect entry was the substring 'IPC$ share access', which matched both; on 2026-12-22 it was first removed, then replaced by 'SMB-DS IPC$ share access' after the ground-truth check showed the difference. Rules ordered by start time; the 'Attempted' rules relabel the no-payload flows of the rule before them."
     },
     {
@@ -71,6 +91,13 @@
       ],
       "expect": [],
       "so_rules": [],
+      "so_alerts": {
+        "ET INFO Dropbox.com Offsite File Backup in Use": 9,
+        "ET INFO PE EXE or DLL Windows file download HTTP": 2,
+        "ET INFO DropBox User Content Domain (dl.dropboxusercontent.com in TLS SNI)": 1,
+        "ET INFO Python-urllib/ Suspicious User Agent": 1
+      },
+      "so_alerts_note": "SO, 2026-12-22, import 50afec44e432c067e26dce5231eb4b1d: 271 alerts in all, none for the botnet's C2 itself. Listed: the ones near the attack (the Dropbox download before the bots start; Ares is written in Python). The rest is ET INFO / ET DNS background as in cic-10 (STUN, .cc/.to TLD queries, NTLM, TLS handshake failures), counts not recorded. Offline: 123,085 alerts, 41 rules, of which 119,364 are the SURICATA checksum artefact; no MALWARE/TROJAN rule either.",
       "notes": "No Suricata signature fires for Ares (offline or in SO, 2026-12-22): the C2 shows only in Zeek http, GET http://205.174.165.73:8080/api/pop?botid=mitacs-pc<N>&sysinfo=<OS> from each bot (pc2 = .8 Vista, pc3 = .5 Win 8.1, pc4 = .15 Win 10, pc5 = .14 Win 10, pc6 = .9 Win 7; 666 polls in all), so expect stays empty. Before polling, each bot opens TLS to Dropbox (162.125.4.6, SNI dl-web.dropbox.com; .15 also dl.dropboxusercontent.com), about 18 MB each: most likely the bot being fetched (encrypted, not labelled by KU Leuven). The bots are the source (outbound C2), so the attacker IP is the destination here. After the C2 was shut down the bots keep retrying until 20:01 (Attempted, category 1); the slice ends at 14:05 and only holds the first minutes of that. The code starts that rule at 14:03:00, the page says 14:03:14.356593: the code is what produced the CSV."
     },
     {
@@ -86,6 +113,19 @@
       "truth": [],
       "expect": [],
       "so_rules": [],
+      "so_alerts": {
+        "ET JA3 Hash - [Abuse.ch] Possible Adware": 1444,
+        "ET INFO TLS Handshake Failure": 263,
+        "GPL NETBIOS SMB IPC$ unicode share access": 38,
+        "ET INFO External IP Lookup Domain (ipify .org) in DNS Lookup": 30,
+        "ET DNS Query for .cc TLD": 25,
+        "ET DNS Query for .to TLD": 25,
+        "ET INFO Anonymous File Sharing Service Domain in DNS Lookup (filemail .com)": 21,
+        "ET INFO Observed DNS Query to .biz TLD": 9,
+        "ET INFO Session Traversal Utilities for NAT (STUN Binding Request)": 7,
+        "ET INFO External IP Address Lookup Domain (ipify .org) in TLS SNI": 6
+      },
+      "so_alerts_note": "SO, 2026-12-22, import 4ba01e493dfce6cdbe7377747d4bebde: 1,904 alerts, all false positives (benign day). Top 10 by count; the other rules fire 6 times or fewer (offline adds polyfill.io 5 + 3, Telegram DNS 6, NTLM 4 + 4 + 4, ET SCAN Potential SSH Scan 4 + OUTBOUND 4). Offline's ET/GPL rules add up to about 1,900, the same as SO. Zeek notices: only SSL::Invalid_Server_Cert (shift artefact) and CaptureLoss::Too_Much_Loss (13).",
       "notes": "No rules: KU Leuven's code labels all of Monday BENIGN (no label_flows call for Monday). Every SO alert in this slice counts as a false positive, to record with its rule. 2026-12-22: 1,904 alerts in SO (about 1,900 ET/GPL offline), all low/medium, no MALWARE/TROJAN/EXPLOIT rule (but ET SCAN Potential SSH Scan and its OUTBOUND variant fire offline, 4 + 4 in the re-run): ET JA3 Hash Possible Adware 1,444, ET INFO TLS Handshake Failure 263, GPL NETBIOS SMB IPC$ unicode share access 38, ipify DNS 30, .cc and .to TLD 25 each, filemail DNS 21, .biz TLD 9, STUN 7, ipify SNI 6. This is the per-hour background for the other slices; SMB IPC$ unicode share access is part of it (cic-1's expect uses the different SMB-DS IPC$ rule)."
     }
   ]
