@@ -2,9 +2,9 @@
 
 Data source no. 3: a labelled network intrusion dataset from the Canadian Institute for Cybersecurity ([CICIDS2017](https://www.unb.ca/cic/datasets/ids-2017.html)), cut into one slice per attack and injected into Security Onion (SO).
 
-This folder holds the scripts that download the day files and (soon) cut and inject the slices, the list of slices, and KU Leuven's corrected labels for the whole week. Background notes, the reasons for each choice, manual commands and the Run log are in [../3.CICIDS2017.md](../3.CICIDS2017.md).
+This folder holds the scripts that download the day files, cut the slices and inject them into SO, the list of slices, and KU Leuven's corrected labels for the whole week. Background notes, the reasons for each choice, manual commands and the Run log are in [../3.CICIDS2017.md](../3.CICIDS2017.md).
 
-**Status (2026-12-22):** download script written and running on Kali; the slicing and ingestion scripts are still to be written (after the first cut by hand of `cic-1`).
+**Status (2026-12-22):** all three scripts tested. the three `[MUST]` slices, `cic-1` (Infiltration), `cic-2` (Botnet) and `cic-10` (Monday, benign), are in SO, cut and imported with `cicids-slice.py` and `cicids-ingestion.py`.
 
 ---
 
@@ -33,17 +33,17 @@ CICIDS2017 is five working days (3–7 July 2017) of traffic from a lab network 
 | [cicids-selected-slices.json](cicids-selected-slices.json) | The day files (name, size, SHA-256) and the selected slices: id, day, UTC window, attack, ATT&CK technique, attacker, victims, and the `truth` rules each SO event is checked against. Today it holds the three `[MUST]` slices; the optional ones get added when they're cut |
 | [cicids-labels-ku-leuven.json](cicids-labels-ku-leuven.json) | KU Leuven's labelling rules for **all five days** (51 rules), copied exactly from their code: order, every condition, nanosecond bounds. Reference data: the optional slices take their `truth` from it ([Annex B](#annex-b-ku-leuvens-corrected-labels)) |
 | [cicids-download.py](cicids-download.py) `<day>` | Downloads one day file (`monday` … `friday`) into `~/lab-data/cicids/pcap/`, checks size and SHA-256, resumes an interrupted download. If the file is already there (downloaded by hand from CIC), it only checks it |
-| `cicids-slice.py <id>` | **Not written yet.** On Kali: cuts a slice's window out of its day file with `editcap`, then inspects it (capture window, top conversations, oversized packets, offline Suricata) |
-| `cicids-ingestion.py <id> [import-now\|import\|replay]` | **Not written yet.** Sends the slice to SO. Default: shift the timestamps so the slice ends now, then `so-import-pcap` |
+| [cicids-slice.py](cicids-slice.py) `<id>` | On Kali: checks the day file, cuts the slice's window with `editcap` (classic pcap) into `~/lab-data/cicids/<id>/`, then inspects it: capture window in UTC, SHA-256, top conversations, oversized frames, and the alerts Suricata raises offline (set up like SO), with `OK` / `MISSING` for each expected rule |
+| [cicids-ingestion.py](cicids-ingestion.py) `<id> [import-now\|import\|replay]` | On Kali: sends the slice to SO. Default `import-now`: shifts the timestamps so the slice ends now, copies it to SO over `so-net` and runs `so-import-pcap` there. Prints KU Leuven's labelled steps in SO time and the Hunt queries, and saves the shift (`import-now.json`) |
 
 The scripts:
 
-- take a single argument (a day, or a slice id such as `cic-1`);
+- take a single argument (a day, or a slice id such as `cic-1`; the ingestion script also takes the mode);
 - use only Python's standard library (3.9 or later), so they also run on the SO VM, which is managed by Salt and doesn't get `pip`;
-- run **inside the Kali or SO VM** and refuse to run outside a VirtualBox guest: the PCAPs hold real attack traffic (a Meterpreter payload on Thursday, the Ares botnet on Friday);
+- run **inside the Kali VM** (the ingestion script reaches SO over `ssh`) and refuse to run outside a VirtualBox guest: the PCAPs hold real attack traffic (a Meterpreter payload on Thursday, the Ares botnet on Friday);
 - save files to `~/lab-data/cicids/`, outside the repository.
 
-**Download source:** CIC's official download sits behind a registration form (name, email, organisation…), which is why it isn't used in the scripts. So `cicids-download.py` uses the [Hugging Face mirror](https://huggingface.co/datasets/bencorn/CICIDS2017) (unofficial, HTTPS, no form). To use the official route, fill in the form by hand, save the day file into `~/lab-data/cicids/pcap/` and run the same command: it only checks it.
+**Download source:** CIC's official download sits behind a registration form (name, email, organisation…), which is why it isn't used in the scripts. So `cicids-download.py` uses the [Hugging Face mirror](https://huggingface.co/datasets/bencorn/CICIDS2017) (unofficial, HTTPS, no form). Use the official PCAPs instead when the professor asks you to in class: fill in the form by hand, save the day file into `~/lab-data/cicids/pcap/` and run the same command: it finds the file and only checks it.
 
 **Checksums:** CIC publishes none. The sizes and SHA-256 in the JSON come from the mirror's metadata. A day file that doesn't match is renamed `.bad` and not used. A checked file gets a small `.sha256` note next to it, so later runs skip the few minutes of hashing.
 
@@ -63,16 +63,18 @@ python3 cicids-download.py thursday   # 8.3 GB; run it again to resume if it sto
 A whole day is too big for SO (and replaying it would take hours and change the attack rates), so each attack becomes a **slice**: its time window, cut from the day file, with the background traffic kept. A slice then goes in like an MTA exercise:
 
 ```
-  mirror / CIC ──download──► Kali VM ──editcap (cut the window)──► slice ──scp──► SO VM
-                                                                                   │
-                                          shift timestamps (ends now) + so-import-pcap
-                                                                                   ▼
-                                                    Zeek + Suricata ──► Elasticsearch ──► SOC UI
+  mirror / CIC ──download──► Kali VM ──editcap -A/-B (cut)──► slice ──editcap -t (shift to now)──┐
+                            cicids-download.py        cicids-slice.py        cicids-ingestion.py │
+                                                                                                 │ scp + ssh
+                                                                                                 ▼
+                                    SOC UI ◄── Elasticsearch ◄── Zeek + Suricata ◄── so-import-pcap (SO VM)
 ```
 
-| | `import-now` (default, on SO) | `import` (on SO) | `replay` (on Kali) |
+All three scripts run on Kali; `cicids-ingestion.py` reaches SO over `so-net` with `scp` and `ssh` (it asks for the SO password, then sudo's). Set your SO user first: `export SO_SSH=<user>@10.0.2.6`.
+
+| | `import-now` (default) | `import` | `replay` |
 |---|---|---|---|
-| Tool | shift, then `so-import-pcap` | `so-import-pcap` | `tcpreplay-edit --mtu-trunc --fixcsum -i eth1` |
+| Tool | `editcap -t` on Kali, then `so-import-pcap` on SO | `so-import-pcap` on SO | `tcpreplay-edit --mtu-trunc --fixcsum -i eth1` on Kali |
 | Event timestamps | **Now** (the slice ends at the import time) | 2017 | The time of the replay |
 | Attack rates | Kept | Kept | Changed by the replay speed |
 | Good for | Everything: current dates, whole packets, rates kept for threshold rules (brute force, DoS) | Comparing with the 2017 labels directly | Small slices only |

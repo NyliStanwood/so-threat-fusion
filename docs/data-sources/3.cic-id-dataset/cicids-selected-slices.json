@@ -19,6 +19,7 @@
       "title": "Infiltration: Meterpreter on .8 and .25, internal port scan from .8",
       "day": "thursday",
       "window_utc": ["2017-07-06T16:58:00Z", "2017-07-06T20:05:00Z"],
+      "slice_sha256": "2c915800bb1e258df76227cf953ea0e2d4caa59b2f8081aa28b5e6afd8b8405b",
       "attack": "Infiltration",
       "technique": ["T1204.002", "T1571", "T1046"],
       "attacker": ["205.174.165.73", "172.16.0.1"],
@@ -44,15 +45,16 @@
          "start": "2017-07-06T18:05:14.425162Z", "end": "2017-07-06T18:46:04.331875Z",
          "exclude": "dst 192.168.10.50 with CICFlowMeter 'Fwd Packet Length Max' == 408 or 'Total Length of Fwd Packet' in {176, 20514}: normal traffic to the web server during the scan. No exact Zeek equivalent; check those flows by hand."}
       ],
-      "expect": [],
+      "expect": ["DOS prompt command Error", "NMAP OS Detection", "Nmap Scripting Engine", "Suspicious inbound to", "SMB-DS IPC$ share access"],
       "so_rules": [],
-      "notes": "Multi-stage: Dropbox download on .8 (encrypted, not visible), Meterpreter .8 -> 205.174.165.73, earlier attempts from .9, Python Meterpreter on the Mac .25 (port 444, missed by CIC's labels), port scans from .8. Rules ordered by start time; the 'Attempted' rules relabel the no-payload flows of the rule before them."
+      "notes": "Multi-stage: Dropbox download on .8 (encrypted, not visible), Meterpreter .8 -> 205.174.165.73, earlier attempts from .9, Python Meterpreter on the Mac .25 (port 444, missed by CIC's labels), port scans from .8. Two different IPC$ rules fire here: 'GPL NETBIOS SMB-DS IPC$ share access' (150, all from .8's scan round 3: nmap's SMB scripts) and 'GPL NETBIOS SMB IPC$ unicode share access' (122; also 38/h on benign cic-10, so background). The expect entry was the substring 'IPC$ share access', which matched both; on 2026-12-22 it was first removed, then replaced by 'SMB-DS IPC$ share access' after the ground-truth check showed the difference. Rules ordered by start time; the 'Attempted' rules relabel the no-payload flows of the rule before them."
     },
     {
       "id": "cic-2",
       "title": "Botnet ARES: 5 bots talking to one C2",
       "day": "friday",
       "window_utc": ["2017-07-07T13:02:00Z", "2017-07-07T14:05:00Z"],
+      "slice_sha256": "2eecbff16053ceb88ede8481081e9316ba16959dfb0e89c73476bafd224e6f47",
       "attack": "Botnet",
       "technique": ["T1071.001"],
       "attacker": ["205.174.165.73"],
@@ -69,13 +71,14 @@
       ],
       "expect": [],
       "so_rules": [],
-      "notes": "The bots are the source (outbound C2), so the attacker IP is the destination here. After the C2 was shut down the bots keep retrying until 20:01 (Attempted, category 1); the slice ends at 14:05 and only holds the first minutes of that. The code starts that rule at 14:03:00, the page says 14:03:14.356593: the code is what produced the CSV."
+      "notes": "No Suricata signature fires for Ares (offline or in SO, 2026-12-22): the C2 shows only in Zeek http, GET http://205.174.165.73:8080/api/pop?botid=mitacs-pc<N>&sysinfo=<OS> from each bot (pc2 = .8 Vista, pc3 = .5 Win 8.1, pc4 = .15 Win 10, pc5 = .14 Win 10, pc6 = .9 Win 7; 666 polls in all), so expect stays empty. Before polling, each bot opens TLS to Dropbox (162.125.4.6, SNI dl-web.dropbox.com; .15 also dl.dropboxusercontent.com), about 18 MB each: most likely the bot being fetched (encrypted, not labelled by KU Leuven). The bots are the source (outbound C2), so the attacker IP is the destination here. After the C2 was shut down the bots keep retrying until 20:01 (Attempted, category 1); the slice ends at 14:05 and only holds the first minutes of that. The code starts that rule at 14:03:00, the page says 14:03:14.356593: the code is what produced the CSV."
     },
     {
       "id": "cic-10",
       "title": "Monday benign baseline",
       "day": "monday",
       "window_utc": ["2017-07-03T13:00:00Z", "2017-07-03T14:00:00Z"],
+      "slice_sha256": "dd59c85e059b565acadbdd252b8074d2cb789408dedfd0adca86efd2aca0b3fe",
       "attack": "none",
       "technique": [],
       "attacker": [],
@@ -83,7 +86,7 @@
       "truth": [],
       "expect": [],
       "so_rules": [],
-      "notes": "No rules: KU Leuven's code labels all of Monday BENIGN (no label_flows call for Monday). Every SO alert in this slice counts as a false positive, to record with its rule."
+      "notes": "No rules: KU Leuven's code labels all of Monday BENIGN (no label_flows call for Monday). Every SO alert in this slice counts as a false positive, to record with its rule. 2026-12-22: 1,904 alerts in SO (about 1,900 ET/GPL offline), all low/medium, no MALWARE/TROJAN/EXPLOIT rule (but ET SCAN Potential SSH Scan and its OUTBOUND variant fire offline, 4 + 4 in the re-run): ET JA3 Hash Possible Adware 1,444, ET INFO TLS Handshake Failure 263, GPL NETBIOS SMB IPC$ unicode share access 38, ipify DNS 30, .cc and .to TLD 25 each, filemail DNS 21, .biz TLD 9, STUN 7, ipify SNI 6. This is the per-hour background for the other slices; SMB IPC$ unicode share access is part of it (cic-1's expect uses the different SMB-DS IPC$ rule)."
     }
   ]
 }

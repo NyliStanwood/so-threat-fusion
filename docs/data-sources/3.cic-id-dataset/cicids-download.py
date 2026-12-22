@@ -10,9 +10,9 @@ cicids-selected-slices.json, next to this script ("files"). The file goes to
 
 Two routes, same check at the end:
   - Mirror (what this script downloads): the Hugging Face copy, over HTTPS, no form. It's
-    unofficial; whether students use it is a question for the tutor (3.CICIDS2017.md).
+    unofficial, but it's the source we use (decided 2026-12-22, see 3.CICIDS2017.md).
   - Official: CIC's download is behind a registration form (personal data), so it can't be
-    scripted. Fill it in by hand, save the day file into ~/lab-data/cicids/pcap/ under the name in
+    scripted. When the professor asks for it in class, fill it in by hand, save the day file into ~/lab-data/cicids/pcap/ under the name in
     the JSON, then run this script: it finds the file and only checks it.
 
 The files are 8-13 GB. An interrupted download stays as <name>.part and the next run resumes it.
