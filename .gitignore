@@ -81,3 +81,11 @@ id_ed25519*
 RTVE/*
 docs/useful/workspace/**/*
 docs/useful/workspace/mta/id-1.txt
+
+# Lab data never goes into the repository (safe-handling rule 4, docs/data-sources/0.3.safe-handling.md).
+# The scripts download to ~/lab-data/, outside the repo; these patterns are a second line.
+*.pcap
+*.pcapng
+*.pcap.zip
+*.evtx
+lab-data/
