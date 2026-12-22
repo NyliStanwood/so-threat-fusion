@@ -11,5 +11,79 @@
     "thursday":  {"name": "Thursday-WorkingHours.pcap",  "size": 8302500180,  "sha256": "38f8b1bb276849bf1721f7c4de22bebfa7f59a74e52286d4c0a37edbb118fe01"},
     "friday":    {"name": "Friday-WorkingHours.pcap",    "size": 8839309056,  "sha256": "beff0dcce1eebc9b2454582f4dc8ed0ba0112b2c619a710bf03af93147254cd0"}
   },
-  "slices": []
+  "truth_source": "KU Leuven, CNS 2022 (Liu, Engelen, Lynar, Essam, Joosen; doi:10.1109/CNS56114.2022.9947235): labelling notebook https://github.com/GintsEngelen/CNS2022_Code/blob/main/Labelling/CICIDS2017_labelling_fixed_CICFlowMeter.ipynb, explained at https://intrusion-detection.distrinet-research.be/CNS2022/CICIDS2017.html. Read 2026-12-22. Values copied from the code (the page has typos).",
+  "truth_note": "A flow matches a rule when its src IP is in src, its dst IP is in dst, and its START time is between start and end, both inclusive (UTC; CICFlowMeter's Timestamp = flow start, as Zeek conn ts). Only flows from the attacker side to the victim side are labelled (src = flow initiator). fwd_payload_zero: only flows where the initiator sent no payload (CICFlowMeter 'Total Length of Fwd Packet' == 0, closest in Zeek: conn orig_bytes == 0). attempted: KU Leuven's 'Attempted' category (0 no payload sent, 1 port/system closed, 2 startup/teardown artefact); they advise counting these as BENIGN for ML, we keep them as part of the attack for cluster scoring (3.CICIDS2017.md). Rules are applied in order; anything unmatched is BENIGN.",
+  "slices": [
+    {
+      "id": "cic-1",
+      "title": "Infiltration: Meterpreter on .8 and .25, internal port scan from .8",
+      "day": "thursday",
+      "window_utc": ["2017-07-06T16:58:00Z", "2017-07-06T20:05:00Z"],
+      "attack": "Infiltration",
+      "technique": ["T1204.002", "T1571", "T1046"],
+      "attacker": ["205.174.165.73", "172.16.0.1"],
+      "victims": ["192.168.10.8", "192.168.10.25", "192.168.10.9"],
+      "truth": [
+        {"label": "Infiltration - Portscan", "src": ["172.16.0.1"], "dst": ["192.168.10.51"], "src_port": [50122, 50133],
+         "start": "2017-07-06T17:00:31.706755Z", "end": "2017-07-06T17:00:45.728887Z"},
+        {"label": "Infiltration - Attempted", "attempted": 2, "src": ["192.168.10.9"], "dst": ["205.174.165.73"],
+         "start": "2017-07-06T17:13:48.830533Z", "end": "2017-07-06T17:15:01.251276Z"},
+        {"label": "Infiltration", "src": ["192.168.10.8"], "dst": ["205.174.165.73"],
+         "start": "2017-07-06T17:19:02.547210Z", "end": "2017-07-06T18:46:09.364731Z"},
+        {"label": "Infiltration - Attempted", "attempted": 0, "fwd_payload_zero": true, "src": ["192.168.10.8"], "dst": ["205.174.165.73"],
+         "start": "2017-07-06T17:19:02.547210Z", "end": "2017-07-06T18:46:09.364731Z"},
+        {"label": "Infiltration - Portscan", "src": ["192.168.10.8"], "dst": ["192.168.10.5"],
+         "start": "2017-07-06T17:33:30.884008Z", "end": "2017-07-06T17:34:04.285175Z"},
+        {"label": "Infiltration", "src": ["192.168.10.25"], "dst": ["205.174.165.73"],
+         "start": "2017-07-06T17:53:36.453990Z", "end": "2017-07-06T20:02:19.347892Z"},
+        {"label": "Infiltration - Attempted", "attempted": 0, "fwd_payload_zero": true, "src": ["192.168.10.25"], "dst": ["205.174.165.73"],
+         "start": "2017-07-06T17:53:36.453990Z", "end": "2017-07-06T20:02:19.347892Z"},
+        {"label": "Infiltration - Portscan", "src": ["192.168.10.8"],
+         "dst": ["192.168.10.5", "192.168.10.9", "192.168.10.12", "192.168.10.14", "192.168.10.15", "192.168.10.16",
+                 "192.168.10.17", "192.168.10.19", "192.168.10.25", "192.168.10.50", "192.168.10.51"],
+         "start": "2017-07-06T18:05:14.425162Z", "end": "2017-07-06T18:46:04.331875Z",
+         "exclude": "dst 192.168.10.50 with CICFlowMeter 'Fwd Packet Length Max' == 408 or 'Total Length of Fwd Packet' in {176, 20514}: normal traffic to the web server during the scan. No exact Zeek equivalent; check those flows by hand."}
+      ],
+      "expect": [],
+      "so_rules": [],
+      "notes": "Multi-stage: Dropbox download on .8 (encrypted, not visible), Meterpreter .8 -> 205.174.165.73, earlier attempts from .9, Python Meterpreter on the Mac .25 (port 444, missed by CIC's labels), port scans from .8. Rules ordered by start time; the 'Attempted' rules relabel the no-payload flows of the rule before them."
+    },
+    {
+      "id": "cic-2",
+      "title": "Botnet ARES: 5 bots talking to one C2",
+      "day": "friday",
+      "window_utc": ["2017-07-07T13:02:00Z", "2017-07-07T14:05:00Z"],
+      "attack": "Botnet",
+      "technique": ["T1071.001"],
+      "attacker": ["205.174.165.73"],
+      "victims": ["192.168.10.15", "192.168.10.9", "192.168.10.14", "192.168.10.5", "192.168.10.8"],
+      "truth": [
+        {"label": "Botnet", "src": ["192.168.10.15", "192.168.10.9", "192.168.10.14", "192.168.10.5", "192.168.10.8"], "dst": ["205.174.165.73"],
+         "start": "2017-07-07T13:04:13.990571Z", "end": "2017-07-07T14:02:02.903736Z"},
+        {"label": "Botnet - Attempted", "attempted": 0, "fwd_payload_zero": true,
+         "src": ["192.168.10.15", "192.168.10.9", "192.168.10.14", "192.168.10.5", "192.168.10.8"], "dst": ["205.174.165.73"],
+         "start": "2017-07-07T13:04:13.990571Z", "end": "2017-07-07T14:02:02.903736Z"},
+        {"label": "Botnet - Attempted", "attempted": 1,
+         "src": ["192.168.10.15", "192.168.10.9", "192.168.10.14", "192.168.10.5", "192.168.10.8"], "dst": ["205.174.165.73"],
+         "start": "2017-07-07T14:03:00Z", "end": "2017-07-07T20:01:24.606663Z"}
+      ],
+      "expect": [],
+      "so_rules": [],
+      "notes": "The bots are the source (outbound C2), so the attacker IP is the destination here. After the C2 was shut down the bots keep retrying until 20:01 (Attempted, category 1); the slice ends at 14:05 and only holds the first minutes of that. The code starts that rule at 14:03:00, the page says 14:03:14.356593: the code is what produced the CSV."
+    },
+    {
+      "id": "cic-10",
+      "title": "Monday benign baseline",
+      "day": "monday",
+      "window_utc": ["2017-07-03T13:00:00Z", "2017-07-03T14:00:00Z"],
+      "attack": "none",
+      "technique": [],
+      "attacker": [],
+      "victims": [],
+      "truth": [],
+      "expect": [],
+      "so_rules": [],
+      "notes": "No rules: KU Leuven's code labels all of Monday BENIGN (no label_flows call for Monday). Every SO alert in this slice counts as a false positive, to record with its rule."
+    }
+  ]
 }
