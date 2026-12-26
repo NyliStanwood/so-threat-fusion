@@ -127,9 +127,20 @@
          "start": "2017-07-06T13:35:45.732950Z", "end": "2017-07-06T13:42:55.320284Z",
          "note": "src ports other than the startup ones"}
       ],
-      "expect": [],
+      "expect": ["Script tag in URI", "SQL Injection Attempt in URI", "MySQL SQLi Attempt", "SQL Errors in HTTP 200"],
       "so_rules": [],
-      "notes": "Three techniques in a row from one attacker (behind the firewall NAT, so 172.16.0.1) on one web server (.50, port 80). Question for the fusion engine: one cluster with several ATT&CK tags, or three? Plain HTTP, so Zeek http shows the URIs and the ET WEB_SERVER rules can see the payloads; Zeek loads protocols/http/detect-sql-injection (HTTP::SQL_Injection_Attacker/_Victim above its threshold). expect is filled after the first offline run."
+      "so_alerts": {
+        "ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt": 891,
+        "ET INFO GNU/Linux APT User-Agent Outbound likely related to package management": 316,
+        "ET INFO Observed DNS Query to .biz TLD": 65,
+        "GPL NETBIOS SMB IPC$ unicode share access": 62,
+        "ET INFO HTTP Request to a *.tw domain": 56,
+        "ET WEB_SERVER Possible MySQL SQLi Attempt Information Schema Access": 3,
+        "ET WEB_SERVER SELECT USER SQL Injection Attempt in URI": 3,
+        "ET WEB_SERVER SQL Errors in HTTP 200 Response (error in your SQL syntax)": 3
+      },
+      "so_alerts_note": "SO, 2026-12-26, import a23fb420036de6c3b9e6e9ab6a76b856: 1,575 alerts, 28 rules. Listed: the four attack rules (same counts as offline) and the five largest background rules. The rest is ET INFO / ET DNS background as in cic-10 (.to/.cc TLD, Telegram, TLS failures, STUN, NTLM, polyfill.io, 1 CINS). No alert at all for the brute force. Zeek notices: only CaptureLoss::Too_Much_Loss (20) besides certificates; no HTTP::SQL_Injection_* (about 15 injection requests, under Zeek's threshold).",
+      "notes": "Three techniques in a row from one attacker (behind the firewall NAT, so 172.16.0.1) on one web server (.50, port 80). Question for the fusion engine: one cluster with several ATT&CK tags, or three? Plain HTTP, so Zeek http shows the URIs and the ET WEB_SERVER rules can see the payloads; Zeek loads protocols/http/detect-sql-injection (HTTP::SQL_Injection_Attacker/_Victim above its threshold). Offline 2026-12-26 (EXTERNAL_NET=any), alerts on .50 by step: brute force (12:19-13:00) none at all; XSS (13:15-13:35) 891 'ET WEB_SERVER Script tag in URI Possible Cross Site Scripting Attempt', about 47 a minute; SQL injection (13:35-13:43) 9 alerts from 3 rules, 3 each: 'SELECT USER SQL Injection Attempt in URI', 'Possible MySQL SQLi Attempt Information Schema Access' and 'SQL Errors in HTTP 200 Response (error in your SQL syntax)' (the server answering with a SQL error: the injection reaches the database). Also on .50, background: APT user agent 35 (.50 updating from Ubuntu, 12:17-12:18), SMB IPC$ unicode 6, ET SCAN Potential SSH Scan 3 + OUTBOUND 3 (13:05-13:13)."
     },
     {
       "id": "cic-10",
