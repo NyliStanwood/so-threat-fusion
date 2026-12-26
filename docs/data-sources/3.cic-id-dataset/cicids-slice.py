@@ -13,13 +13,15 @@ Steps:
   3. inspect it: capinfos (UTC), SHA-256, top IP conversations, oversized frames, offline Suricata
      with EXTERNAL_NET=any (as SO), rule x count, and the "expect" check (OK / MISSING).
 Then: python3 cicids-ingestion.py <id>. Standard library only (Python 3.9+); needs the Wireshark
-tools (editcap, capinfos, tshark) and Suricata, all on Kali.
+tools (editcap, capinfos) and Suricata, all on Kali.
 """
 import hashlib
 import json
 import os
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 from collections import Counter
@@ -29,7 +31,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 JSON_INPUT = HERE / "cicids-selected-slices.json"
 DATA = Path.home() / "lab-data" / "cicids"
-TOOLS = ("editcap", "capinfos", "tshark", "suricata")
+TOOLS = ("editcap", "capinfos", "suricata")
 
 
 def main():
@@ -96,12 +98,17 @@ def main():
     else:
         print("  Matches the JSON.")
 
-    print("\n== Top IP conversations (start = seconds after the first packet) ==")
-    conv = run(["tshark", "-r", str(out), "-q", "-z", "conv,ip"]).splitlines()
-    print("\n".join(conv[:25]))
-
-    big = run(["tshark", "-r", str(out), "-Y", "frame.len > 1514", "-T", "fields", "-e", "frame.number"])
-    print(f"\nOversized frames (> 1514 bytes): {len(big.split())}"
+    # Conversations and oversized frames in one streaming pass. Until 2026-12-26 this was
+    # tshark -z conv,ip plus tshark -Y "frame.len > 1514", but tshark keeps state for every
+    # packet and was killed (out of memory, -9) on cic-5 (3.7 GB, 3.3 M packets).
+    conv, big, first = conversations(out)
+    print("\n== Top IP conversations by bytes (start = seconds after the earliest packet) ==")
+    print(f"  {'A':<16} {'B':<16} {'A->B pkts':>10} {'B->A pkts':>10} {'MB':>9} {'start s':>9} {'duration s':>10}")
+    for (a, b), c in sorted(conv.items(), key=lambda kv: -kv[1][2])[:20]:
+        print(f"  {a:<16} {b:<16} {c[0]:>10,} {c[1]:>10,} {c[2] / 1e6:>9.1f}"
+              f" {c[3] - first:>9.1f} {c[4] - c[3]:>10.1f}")
+    print(f"  ({len(conv):,} IPv4 conversations in all)")
+    print(f"\nOversized frames (> 1514 bytes): {big:,}"
           "  (merged by the capture NIC: import keeps them whole; replay would cut them)")
 
     suricata(out, folder / "suricata", s)
@@ -155,6 +162,48 @@ def sha256(path):
         for chunk in iter(lambda: f.read(4 * 1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def conversations(path):
+    """Read a classic pcap (Ethernet) packet by packet; constant memory, whatever the size.
+
+    Returns ({(A, B): [packets A->B, packets B->A, bytes, first ts, last ts]}, oversized frames,
+    earliest ts). A/B are IPv4 addresses, sorted so both directions land in one entry; bytes are
+    the frames' original lengths (as tshark's frame.len). 802.1Q tags are skipped; non-IPv4
+    frames count only for the oversized total.
+    """
+    conv, big, first = {}, 0, None
+    with path.open("rb") as f:
+        head = f.read(24)
+        order = {b"\xd4\xc3\xb2\xa1": ("<", 1e-6), b"\x4d\x3c\xb2\xa1": ("<", 1e-9),
+                 b"\xa1\xb2\xc3\xd4": (">", 1e-6), b"\xa1\xb2\x3c\x4d": (">", 1e-9)}.get(head[:4])
+        if not order or struct.unpack(order[0] + "I", head[20:24])[0] != 1:
+            sys.exit(f"{path}: not a classic Ethernet pcap (cicids-slice.py writes one with editcap -F pcap).")
+        rec = struct.Struct(order[0] + "IIII")
+        while True:
+            h = f.read(16)
+            if len(h) < 16:
+                break
+            sec, frac, incl, orig = rec.unpack(h)
+            data = f.read(incl)
+            ts = sec + frac * order[1]
+            first = ts if first is None or ts < first else first
+            if orig > 1514:
+                big += 1
+            off, etype = 14, data[12:14]
+            while etype in (b"\x81\x00", b"\x88\xa8") and len(data) >= off + 4:  # VLAN tags
+                etype, off = data[off + 2:off + 4], off + 4
+            if etype != b"\x08\x00" or len(data) < off + 20:
+                continue
+            src, dst = socket.inet_ntoa(data[off + 12:off + 16]), socket.inet_ntoa(data[off + 16:off + 20])
+            key, fwd = ((src, dst), 0) if src <= dst else ((dst, src), 1)
+            c = conv.get(key)
+            if c is None:
+                c = conv[key] = [0, 0, 0, ts, ts]
+            c[fwd] += 1
+            c[2] += orig
+            c[3], c[4] = min(c[3], ts), max(c[4], ts)
+    return conv, big, first or 0.0
 
 
 def run(cmd, check=True, env_utc=False):

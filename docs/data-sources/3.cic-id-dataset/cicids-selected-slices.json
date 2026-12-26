@@ -105,6 +105,7 @@
       "title": "Web attacks on .50: brute force, then XSS, then SQL injection",
       "day": "thursday",
       "window_utc": ["2017-07-06T12:13:00Z", "2017-07-06T13:45:00Z"],
+      "slice_sha256": "71881ae55bdb26013491c842fbc32a72b88844a13f23a489ee750c39e05f8460",
       "attack": "Web Attack",
       "technique": ["T1110", "T1059.007", "T1190"],
       "attacker": ["172.16.0.1"],
