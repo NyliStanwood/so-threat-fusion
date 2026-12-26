@@ -5,7 +5,8 @@ Run inside the Kali VM:
     python3 cicids-slice.py cic-1
 
 The slice (day, UTC window, optional BPF filter, expected alerts) is in cicids-selected-slices.json,
-next to this script. The day file must be in ~/lab-data/cicids/pcap/ (cicids-download.py <day>).
+next to this script. The day file goes in ~/lab-data/cicids/pcap/; if it isn't there (or isn't
+checked yet), this script runs cicids-download.py <day> first.
 Steps:
   1. check the day file (size + SHA-256, through cicids-download.py's .sha256 note);
   2. cut the window with editcap, written as classic pcap (-F pcap), into ~/lab-data/cicids/<id>/;
@@ -51,10 +52,13 @@ def main():
 
     # 1. The day file, checked. cicids-download.py leaves a "<name>.sha256" note (size, mtime, hash)
     #    once a file passed the check; without a valid note, let it check (or download) the file.
+    #    Only needed to cut: a slice already cut is inspected again without the day file.
     pcap = DATA / "pcap" / day["name"]
-    if not note_ok(pcap, day["sha256"]):
+    if not (DATA / s["id"] / f"{s['id']}.pcap").exists() and not note_ok(pcap, day["sha256"]):
         print(f"\n{pcap.name} not checked yet: running cicids-download.py {s['day']}")
-        subprocess.run([sys.executable, str(HERE / "cicids-download.py"), s["day"]], check=True)
+        r = subprocess.run([sys.executable, str(HERE / "cicids-download.py"), s["day"]])
+        if r.returncode != 0 or not note_ok(pcap, day["sha256"]):
+            sys.exit(f"cicids-download.py {s['day']} failed (output above): nothing cut.")
 
     # 2. Cut. editcap -A keeps packets at or after the start, -B before the end; times as epoch
     #    seconds, so no time zone can creep in. -F pcap: classic pcap (editcap writes pcapng by

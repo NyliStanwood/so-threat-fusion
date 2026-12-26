@@ -101,6 +101,36 @@
       "notes": "No Suricata signature fires for Ares (offline or in SO, 2026-12-22): the C2 shows only in Zeek http, GET http://205.174.165.73:8080/api/pop?botid=mitacs-pc<N>&sysinfo=<OS> from each bot (pc2 = .8 Vista, pc3 = .5 Win 8.1, pc4 = .15 Win 10, pc5 = .14 Win 10, pc6 = .9 Win 7; 666 polls in all), so expect stays empty. Before polling, each bot opens TLS to Dropbox (162.125.4.6, SNI dl-web.dropbox.com; .15 also dl.dropboxusercontent.com), about 18 MB each: most likely the bot being fetched (encrypted, not labelled by KU Leuven). The bots are the source (outbound C2), so the attacker IP is the destination here. After the C2 was shut down the bots keep retrying until 20:01 (Attempted, category 1); the slice ends at 14:05 and only holds the first minutes of that. The code starts that rule at 14:03:00, the page says 14:03:14.356593: the code is what produced the CSV."
     },
     {
+      "id": "cic-5",
+      "title": "Web attacks on .50: brute force, then XSS, then SQL injection",
+      "day": "thursday",
+      "window_utc": ["2017-07-06T12:13:00Z", "2017-07-06T13:45:00Z"],
+      "attack": "Web Attack",
+      "technique": ["T1110", "T1059.007", "T1190"],
+      "attacker": ["172.16.0.1"],
+      "victims": ["192.168.10.50"],
+      "truth": [
+        {"label": "Web Attack - Brute Force - Attempted", "attempted": 2, "src": ["172.16.0.1"], "dst": ["192.168.10.50"], "dst_port": [80],
+         "start": "2017-07-06T12:15:54.880049Z", "end": "2017-07-06T12:18:51.179279Z",
+         "note": "startup, before the attack proper"},
+        {"label": "Web Attack - Brute Force", "src": ["172.16.0.1"], "dst": ["192.168.10.50"], "dst_port": [80],
+         "start": "2017-07-06T12:19:27.660566Z", "end": "2017-07-06T13:00:11.622209Z",
+         "note": "CICFlowMeter conditions: 'Total Fwd Packet' > 20 or src port 44464. The other flows in the window are Attempted: 0 if no payload, 4 if 5 packets each way. Closest in Zeek: conns to .50:80 in the window, with orig_bytes == 0 for category 0."},
+        {"label": "Web Attack - XSS", "src": ["172.16.0.1"], "dst": ["192.168.10.50"], "dst_port": [80],
+         "start": "2017-07-06T13:15:35.283859Z", "end": "2017-07-06T13:35:21.341704Z",
+         "note": "CICFlowMeter conditions: src port not in 36180-36190 (even ports: they belong to the SQL injection startup) and 'Total Fwd Packet' >= 150. Fewer packets: Attempted 2; no payload: Attempted 0."},
+        {"label": "Web Attack - SQL Injection - Attempted", "attempted": 2, "src": ["172.16.0.1"], "dst": ["192.168.10.50"], "dst_port": [80],
+         "start": "2017-07-06T13:35:27.852814Z", "end": "2017-07-06T13:35:45.720612Z",
+         "note": "startup: src ports 36180, 36182, 36184, 36186, 36188"},
+        {"label": "Web Attack - SQL Injection", "src": ["172.16.0.1"], "dst": ["192.168.10.50"], "dst_port": [80],
+         "start": "2017-07-06T13:35:45.732950Z", "end": "2017-07-06T13:42:55.320284Z",
+         "note": "src ports other than the startup ones"}
+      ],
+      "expect": [],
+      "so_rules": [],
+      "notes": "Three techniques in a row from one attacker (behind the firewall NAT, so 172.16.0.1) on one web server (.50, port 80). Question for the fusion engine: one cluster with several ATT&CK tags, or three? Plain HTTP, so Zeek http shows the URIs and the ET WEB_SERVER rules can see the payloads; Zeek loads protocols/http/detect-sql-injection (HTTP::SQL_Injection_Attacker/_Victim above its threshold). expect is filled after the first offline run."
+    },
+    {
       "id": "cic-10",
       "title": "Monday benign baseline",
       "day": "monday",

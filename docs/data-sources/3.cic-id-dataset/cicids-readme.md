@@ -70,6 +70,8 @@ A whole day is too big for SO (and replaying it would take hours and change the 
                                     SOC UI ◄── Elasticsearch ◄── Zeek + Suricata ◄── so-import-pcap (SO VM)
 ```
 
+Each script runs the one before it when its input is missing: `cicids-ingestion.py <id>` cuts the slice with `cicids-slice.py` if it isn't there, and `cicids-slice.py` downloads (or checks) the day file with `cicids-download.py`. So one command goes from nothing to SO; the slice script's offline inspection is printed before the import starts.
+
 All three scripts run on Kali; `cicids-ingestion.py` reaches SO over `so-net` with `scp` and `ssh` (it asks for the SO password, then sudo's). Set your SO user first: `export SO_SSH=<user>@10.0.2.6`.
 
 | | `import-now` (default) | `import` | `replay` |

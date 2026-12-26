@@ -89,3 +89,4 @@ docs/useful/workspace/mta/id-1.txt
 *.pcap.zip
 *.evtx
 lab-data/
+.claude/agents/*

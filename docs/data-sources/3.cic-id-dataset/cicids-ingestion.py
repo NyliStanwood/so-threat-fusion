@@ -5,7 +5,8 @@
     python3 cicids-ingestion.py cic-1 import         # import with the 2017 dates
     python3 cicids-ingestion.py cic-1 replay         # tcpreplay onto internal-net
 
-The slice must be cut first (python3 cicids-slice.py <id>): ~/lab-data/cicids/<id>/<id>.pcap.
+The slice is ~/lab-data/cicids/<id>/<id>.pcap. If it isn't there, this script runs
+cicids-slice.py <id> first (which downloads the day file if needed), then goes on.
 
 import-now (default): shift every packet by the same offset so the LATEST one lands at the current
   time (editcap -t; the packets aren't in time order, so the offset comes from capinfos' latest time,
@@ -59,8 +60,14 @@ def main():
 
     folder = DATA / s["id"]
     pcap = folder / f"{s['id']}.pcap"
+    # Not cut yet: let cicids-slice.py cut it (it downloads the day file first if needed, and runs
+    # the offline inspection: read its output before the import below).
     if not pcap.exists():
-        sys.exit(f"{pcap} not found: run python3 cicids-slice.py {s['id']} first.")
+        print(f"\n{pcap} not found: running cicids-slice.py {s['id']}\n")
+        r = subprocess.run([sys.executable, str(HERE / "cicids-slice.py"), s["id"]])
+        if r.returncode != 0 or not pcap.exists():
+            sys.exit(f"cicids-slice.py {s['id']} failed (output above): nothing imported.")
+        print(f"\n== Back in cicids-ingestion.py: {s['id']} ({mode}) ==")
 
     # Rules the slice needs that SO keeps off by default (e.g. 2009582 for the port scan).
     if s.get("so_rules"):
