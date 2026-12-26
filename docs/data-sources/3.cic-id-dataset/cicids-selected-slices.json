@@ -101,6 +101,38 @@
       "notes": "No Suricata signature fires for Ares (offline or in SO, 2026-12-22): the C2 shows only in Zeek http, GET http://205.174.165.73:8080/api/pop?botid=mitacs-pc<N>&sysinfo=<OS> from each bot (pc2 = .8 Vista, pc3 = .5 Win 8.1, pc4 = .15 Win 10, pc5 = .14 Win 10, pc6 = .9 Win 7; 666 polls in all), so expect stays empty. Before polling, each bot opens TLS to Dropbox (162.125.4.6, SNI dl-web.dropbox.com; .15 also dl.dropboxusercontent.com), about 18 MB each: most likely the bot being fetched (encrypted, not labelled by KU Leuven). The bots are the source (outbound C2), so the attacker IP is the destination here. After the C2 was shut down the bots keep retrying until 20:01 (Attempted, category 1); the slice ends at 14:05 and only holds the first minutes of that. The code starts that rule at 14:03:00, the page says 14:03:14.356593: the code is what produced the CSV."
     },
     {
+      "id": "cic-4",
+      "title": "SSH-Patator: SSH brute force on .50, about 2 hours",
+      "day": "tuesday",
+      "window_utc": ["2017-07-04T17:07:00Z", "2017-07-04T19:06:00Z"],
+      "slice_sha256": "5f33a76de76a0a322c58530cccdabcd8ae8fa3465d05210f25880a199883c079",
+      "attack": "SSH-Patator",
+      "technique": ["T1110.001"],
+      "attacker": ["172.16.0.1"],
+      "victims": ["192.168.10.50"],
+      "truth": [
+        {"label": "SSH-Patator", "src": ["172.16.0.1"], "dst": ["192.168.10.50"], "dst_port": [22],
+         "start": "2017-07-04T17:09:01.049616Z", "end": "2017-07-04T19:04:19.018486Z"},
+        {"label": "SSH-Patator - Attempted", "attempted": 0, "fwd_payload_zero": true, "src": ["172.16.0.1"], "dst": ["192.168.10.50"], "dst_port": [22],
+         "start": "2017-07-04T17:09:01.049616Z", "end": "2017-07-04T19:04:19.018486Z"},
+        {"label": "SSH-Patator - Attempted", "attempted": 3, "src": ["172.16.0.1"], "dst": ["192.168.10.50"], "dst_port": [22],
+         "start": "2017-07-04T17:09:01.049616Z", "end": "2017-07-04T19:04:19.018486Z",
+         "note": "CICFlowMeter conditions: 'Total Length of Fwd Packet' <= 32 and 'Total Length of Bwd Packet' == 0 (the client sent at most its banner and the server sent nothing). Closest in Zeek: orig_bytes <= 32 and resp_bytes == 0."}
+      ],
+      "expect": ["ET SCAN Potential SSH Scan OUTBOUND", "ET SCAN Potential SSH Scan"],
+      "so_rules": [],
+      "so_alerts": {
+        "ET SCAN Potential SSH Scan OUTBOUND": 586,
+        "GPL NETBIOS SMB IPC$ unicode share access": 116,
+        "ET SCAN Potential SSH Scan": 31,
+        "ET INFO GNU/Linux APT User-Agent Outbound likely related to package management": 26,
+        "ET INFO Observed Discord Domain in DNS Lookup (discordapp .com)": 24,
+        "ET INFO TLS Handshake Failure": 23
+      },
+      "so_alerts_note": "SO, 2026-12-26, import 2848d3319c90eb53242841dfc52fc3cb: 924 alerts. Both SSH rules only 172.16.0.1 -> 192.168.10.50 (offline: 585 and 31, same pair, first alert 17:09:01 UTC = the attack's first second, last 18:10-18:11 UTC). The rest is background as in cic-10 (.cc/.biz/.to TLD, freegeoip, NTLM, polyfill.io). Zeek: SSH::Password_Guessing 1, CaptureLoss::Too_Much_Loss 22. zeek.conn 172.16.0.1 -> .50:22: 2,979 (SF 2,960, S3 10, RSTR 8, S1 1); zeek.ssh from 172.16.0.1: 2,976 (ssh.auth_success empty in the group-by).",
+      "notes": "A rate pattern: one source, one SSH server, about 2 h (the published schedule says 17:00-18:00; the traffic runs an hour longer). Two questions. 1) Zeek: SO loads protocols/ssh/detect-bruteforcing, so SSH::Password_Guessing should fire (default threshold 30 failed logins in 30 min from one source, not checked on SO). 2) Timing: import-now only shifts the timestamps, so threshold rules (such as ET SCAN Potential SSH Scan, which counts SYNs per source over a time window) should fire the same number of times offline and in SO, and the events in SO should span the same time as the slice. expect is filled after the first offline run."
+    },
+    {
       "id": "cic-5",
       "title": "Web attacks on .50: brute force, then XSS, then SQL injection",
       "day": "thursday",
