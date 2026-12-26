@@ -98,11 +98,12 @@ Ids `cic-N`. Windows are KU Leuven's measured windows, widened by about 2 minute
 | `cic-3` | `[OPTIONAL]` | Wed 5 Jul | 18:10–18:35 | Heartbleed | not yet |
 | `cic-4` | `[OPTIONAL]` | Tue 4 Jul | 17:07–19:06 | SSH-Patator | yes, 3 rules (in SO 2026-12-26) |
 | `cic-5` | `[OPTIONAL]` | Thu 6 Jul | 12:13–13:45 | Web brute force, XSS, SQL injection | yes, 5 rules (in SO 2026-12-26) |
-| `cic-6` | `[OPTIONAL]` | Fri 7 Jul | 16:53–18:26 | Port scan | not yet |
+| `cic-6` | `[OPTIONAL]` | Fri 7 Jul | 16:53–18:26 | Port scan | dropped: in `cic-11` |
 | `cic-7` | `[OPTIONAL]` | Wed 5 Jul | 12:45–14:23 | DoS: Slowloris, Slowhttptest, Hulk, GoldenEye | not yet |
-| `cic-8` | `[OPTIONAL]` | Fri 7 Jul | 18:54–19:18 | DDoS LOIC | not yet |
+| `cic-8` | `[OPTIONAL]` | Fri 7 Jul | 18:54–19:18 | DDoS LOIC | dropped: in `cic-11` |
 | `cic-9` | `[OPTIONAL]` | Tue 4 Jul | 12:15–13:23 | FTP-Patator | not yet |
 | `cic-10` | `[MUST]` | Mon 3 Jul | 13:00–14:00 | none (benign) | yes, no rules: all benign |
+| `cic-11` | `[OPTIONAL]` | Fri 7 Jul | 16:53–19:18 | Port scan + DDoS LOIC + the botnet's retries (replaces `cic-6` and `cic-8`) | yes, 5 rules (in SO 2026-12-26) |
 
 ### cic-1: Infiltration (Thursday)
 
