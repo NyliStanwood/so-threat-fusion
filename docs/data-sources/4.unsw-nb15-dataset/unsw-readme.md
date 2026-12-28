@@ -4,7 +4,9 @@ Data source no. 4: a network intrusion dataset from the Cyber Range Lab of UNSW 
 
 This folder holds the script that downloads the files from the authors' share and the list of selected files and slices. More scripts will be added as day 4 goes on. Background notes, the reasons for each choice, the open questions and the Run log are in [../4.UNSW-NB15.md](../4.UNSW-NB15.md).
 
-**Status (2026-12-28):** `unsw-download.py` works. Its first run (`list`, then `csv`) found 88 files (80 PCAPs and 8 files in the CSV folder, 107.1 GB), pinned all their sizes in the JSON, and downloaded the CSV folder, whose SHA-256s are now pinned too. The ground truth holds 174,347 attack records on 188,913 lines: some quoted names span several lines. `unsw-gt-summary.py` is written but hasn't run yet. No slices yet: they get chosen from its output.
+**Status (2026-12-28): parked.** The ground truth is downloaded and analysed, but no PCAP has been downloaded or injected into SO. The reasons (CICIDS2017 already covers the comparison with a public dataset, and the thesis gap is cross-source fusion) are in [Day 4 parked](../4.UNSW-NB15.md#day-4-parked-2026-12-28), and what the ground truth shows is in [What the ground truth shows](../4.UNSW-NB15.md#what-the-ground-truth-shows). To confirm with the tutor in January.
+
+Where it stood when parked: `unsw-download.py` works. Its first run (`list`, then `csv`) found 88 files (80 PCAPs and 8 files in the CSV folder, 107.1 GB), pinned all their sizes in the JSON, and downloaded the CSV folder, whose SHA-256s are now pinned too. The ground truth holds 174,347 attack records on 188,913 lines: some quoted names span several lines. `unsw-gt-summary.py` works too, and found the candidate slices. They aren't pinned in the JSON, because they're parked.
 
 ---
 
@@ -13,7 +15,7 @@ This folder holds the script that downloads the files from the authors' share an
 UNSW-NB15 is 31 hours of traffic from a cyber range, recorded in two runs: 22 January 2015 (16 h) and 17 February 2015 (15 h). One appliance, an **IXIA PerfectStorm**, generated everything: the normal traffic between its servers and the attacks, taken from its library of attacks against known vulnerabilities. In short:
 
 - **80 PCAP files**, split by run: `pcaps 22-1-2015` (`1.pcap` … `53.pcap`) and `pcaps 17-2-2015` (`1.pcap` … `27.pcap`), about 100 GB in total;
-- **nine attack categories** mixed together through both runs: Exploits, Fuzzers, Reconnaissance, DoS, Backdoor, Analysis, Shellcode, Worms and Generic. Run 1 has about one attack per second, run 2 about ten;
+- **nine attack categories** mixed together through both runs: Exploits, Fuzzers, Reconnaissance, DoS, Backdoor, Analysis, Shellcode, Worms and Generic. The paper says one attack per second in run 1 and ten in run 2. The ground truth gives 2.1/s and 3.7/s on average, with bursts of about 12/s in run 2, and covers only 2 of run 1's 16 hours;
 - **a ground-truth file**, `NUSW-NB15_GT.csv`, with **one row per attack**: start and end in epoch seconds, the 5-tuple, the category, the attack's name and its reference (CVE, BID, CVSS rating).
 
 **Why it's used here:** the ground truth names **the exact attack and its CVE** for every row. On day 3 we knew *which* flows were the attack. Here we also know *what* the attack was, so we can check whether the Suricata rule that fired matches the vulnerability that was attacked. That gives an independent check of the fusion engine's ATT&CK tags. It's also one of the most cited IDS datasets after CICIDS2017, so results can be compared with published work.
@@ -22,7 +24,7 @@ UNSW-NB15 is 31 hours of traffic from a cyber range, recorded in two runs: 22 Ja
 
 - Network only, and synthetic: one appliance plays every host. There are no real operating systems, users or internet traffic.
 - **The addresses are public.** Attackers are `175.45.176.0`–`.3` and victims `149.171.126.10`–`.19`. SO's `HOME_NET` only holds private ranges, so most inbound ET rules can't fire until the victims' range is added, both offline and in SO. This is the opposite of day 3, where nothing had to change.
-- **Every attack is a single event** (one exploit, one probe), and the events aren't related to each other. Four attackers hitting ten victims up to ten times a second gives the fusion engine its hardest hub case: linking by IP alone would merge everything into one cluster.
+- **Every attack is a single event** (one exploit, one probe), and the events aren't related to each other. Four attackers hitting ten victims up to twelve times a second gives the fusion engine its hardest hub case: linking by IP alone would merge everything into one cluster.
 - **Known problems with the labels:**
   - The TTL gives the label away (normal flows 31/29, attack flows 254/252).
   - The same flow sometimes appears under two categories.
@@ -97,13 +99,13 @@ Two things differ from day 3:
 
 ## The selected slices
 
-None yet. The plan (details in the [main doc](../4.UNSW-NB15.md#plan-for-day-4)):
+None cut: parked. The ground-truth summary found these candidates (details in the [main doc](../4.UNSW-NB15.md#candidate-slices)):
 
-| id | Run | Why |
-|---|---|---|
-| `unsw-1` | 1 (1 attack/s) | 15–30 minutes with all nine categories: coverage per category and per CVE, and the first cluster test |
-| `unsw-2` | 2 (10 attacks/s) | The same length at ten times the rate: alert volume and cluster size |
-| `unsw-3` | 1 or 2 | A stretch with no GT rows: a second benign baseline, synthetic this time, next to `cic-10` |
+| id | Window (UTC) | Rows | Why |
+|---|---|---:|---|
+| `unsw-1` | Run 1, 22 Jan 2015 12:29–12:44 | 1,252 | The smallest 15-minute window of run 1 with all nine categories: coverage per category and per CVE, and the first cluster test |
+| `unsw-2` | Run 2, 18 Feb 2015 07:14–07:29 | 10,897 | About 12 attacks/s: alert volume and cluster size |
+| `unsw-3` | Run 2, 18 Feb 2015 00:48–01:06 | 0 | The longest stretch with no ground-truth attack: a second benign baseline, synthetic this time, next to `cic-10` |
 
 ---
 
