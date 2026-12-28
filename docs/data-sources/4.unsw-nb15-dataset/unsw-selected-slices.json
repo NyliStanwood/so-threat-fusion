@@ -1,0 +1,17 @@
+{
+  "dataset": "UNSW-NB15 (Cyber Range Lab, UNSW Canberra; Moustafa and Slay, 2015)",
+  "citation": "Free for academic research; cite the five papers listed on the dataset page (see 4.UNSW-NB15.md, Citation).",
+  "official": "https://research.unsw.edu.au/projects/unsw-nb15-dataset",
+  "share": "https://unsw-my.sharepoint.com/:f:/g/personal/z5025758_ad_unsw_edu_au/EnuQZZn3XuNBjgfcUu4DIVMBLCHyoLHqOswirpOQifr1ag?e=gKWkLS",
+  "share_site": "https://unsw-my.sharepoint.com/personal/z5025758_ad_unsw_edu_au",
+  "share_root": "/personal/z5025758_ad_unsw_edu_au/Documents/UNSW-NB15 dataset",
+  "share_note": "The authors' OneDrive share, linked from the dataset page. Opens with no login (checked 2026-12-26): one visit sets a guest cookie, then files come through _layouts/15/download.aspx and folder listings through the REST API. No checksums are published, so sizes and SHA-256 are pinned here from our first download.",
+  "runs": {
+    "1": "pcap files/pcaps 22-1-2015",
+    "2": "pcap files/pcaps 17-2-2015"
+  },
+  "csv_folder": "CSV Files",
+  "files": {},
+  "truth_source": "CSV Files/NUSW-NB15_GT.csv: one row per attack (epoch start and end, 5-tuple, category, subcategory, attack name, reference)",
+  "slices": []
+}
