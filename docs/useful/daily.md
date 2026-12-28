@@ -36,7 +36,30 @@ VBoxManage startvm kali-injector --type headless
 for p in 2222 2223; do printf '%s: ' $p; timeout 5 bash -c "exec 3<>/dev/tcp/127.0.0.1/$p; head -1 <&3" 2>/dev/null || echo "NO ANSWER"; done
 ```
 
-If either one says `NO ANSWER`, repair the forwards. Run them **in this order**: the SO script can restart the `so-net` NAT Network, and that breaks Kali's forward.
+If either one says `NO ANSWER`, check `so-net` first (step 2a), then repair the forwards (step 2b).
+
+### 2a. Is `so-net` itself alive?
+
+When **both** ports say `NO ANSWER`, or the SO script stops with *no DHCP lease found for MAC …*, the NAT Network is the problem, not the forwards. `so-net` runs as two processes on the server, and both must be there:
+
+```bash
+pgrep -af 'VBoxNet(NAT|DHCP)' | grep so-net    # one VBoxNetNAT line and one VBoxNetDHCP line
+```
+
+If either line is missing, restart `so-net`. Run the lines one by one. `stop` often leaves the DHCP process behind, and then `start` fails with *Cannot start DHCP server because it is already running*. So kill that leftover in between (it runs as `marylin`, no sudo needed; no output means there was none):
+
+```bash
+VBoxManage natnetwork stop  --netname so-net
+pkill -u "$USER" -f 'VBoxNetDHCP --comment so-net( |$)'   # leftover DHCP process, if any
+VBoxManage natnetwork start --netname so-net
+pgrep -af 'VBoxNet(NAT|DHCP)' | grep so-net                # both lines back?
+```
+
+A restarted DHCP server doesn't remember the leases it gave out before. The VMs keep their addresses, but the forward scripts can't find them until each VM renews its lease. So give the scripts the IPs yourself (step 2b): SO always has `10.0.2.6` (DHCP reservation). Kali has had `10.0.2.5` so far; if you're not sure, check with `ip -br a show eth0` in the Kali console (step 3).
+
+### 2b. Repair the forwards
+
+Run them **in this order**: the SO script can restart `so-net` itself, and that breaks Kali's forward.
 
 ```bash
 git -C ~/so-threat-fusion fetch origin && git -C ~/so-threat-fusion reset --hard origin/main   # latest scripts
@@ -44,22 +67,23 @@ bash ~/so-threat-fusion/install/security-onion/4.so-vbox-fix-forwards.sh    # SO
 bash ~/so-threat-fusion/install/kali/5.kali-vbox-create.sh forwards         # Kali: 2223
 ```
 
+If a script says *no DHCP lease found* (expected right after step 2a), pass the IP:
+
+```bash
+SO_IP=10.0.2.6   bash ~/so-threat-fusion/install/security-onion/4.so-vbox-fix-forwards.sh
+KALI_IP=10.0.2.5 bash ~/so-threat-fusion/install/kali/5.kali-vbox-create.sh forwards
+```
+
 Run the `for` loop again afterwards. If 2223 still has no answer, the problem is inside Kali, not the forward. Open the Kali console (step 3) and check:
 
 ```bash
-ip -br a                          # eth0 must have the IP the forwards script found
+ip -br a                          # eth0 must have the IP you gave the forwards script
+                                  # no address → sudo nmcli device reapply eth0 (asks so-net's DHCP again)
 systemctl is-active ssh           # inactive → sudo systemctl enable --now ssh
                                   # failed   → sudo journalctl -u ssh -n 20
 ```
 
-Still nothing, with `sshd` active and the right IP? The NAT service didn't pick up the rule. Restart the NAT Network, then run both forward scripts again:
-
-```bash
-VBoxManage natnetwork stop --netname so-net && VBoxManage natnetwork start --netname so-net
-pgrep -af 'VBoxNet(NAT|DHCP)'     # both must be running
-```
-
-If `start` says the DHCP server is already running, see [VBox-useful.md section 5](VBox-useful.md#5-network).
+Still nothing, with `sshd` active and the right IP? The NAT service didn't pick up the rule. Restart `so-net` as in step 2a, even if both processes are there, then run both forward scripts again. More detail: [VBox-useful.md section 5](VBox-useful.md#5-network).
 
 ## 3. Consoles (VNC)
 
