@@ -96,7 +96,13 @@ SO runs an Elastic Fleet server. Endpoints install Elastic Agent (installers in 
 | Linux system logs (auth, syslog, auditd via integrations) | Logons, sudo, process events |
 | osquery (Fleet osquery integration) | Host state on demand, queried from SOC/Kibana |
 
-- **Needs:** the endpoint's IP allowed in SO's firewall for Elastic Agent (SOC → Administration → Configuration → firewall hostgroups), and network reachability to SO's **management** IP.
+- **Needs:** the endpoint's IP allowed in SO's firewall for Elastic Agent (SOC → Administration → Configuration → firewall → hostgroups → `elastic_agent_endpoint`), and network reachability to SO's **management** IP (TCP 8220 for Fleet, TCP 5055 for the data, which goes to Logstash).
+- **Facts from the SO 2.4 docs** (read 2026-12-29, [Elastic Agent](https://docs.securityonion.net/en/2.4/elastic-agent.html), [Elastic Fleet](https://docs.securityonion.net/en/2.4/elastic-fleet.html)):
+  - SO receives agent data only on nodes that run **Logstash**: Standalone or distributed. Import and Eval nodes don't.
+  - Linux install: `chmod +x ./so-elastic-agent_linux_amd64 && sudo ./so-elastic-agent_linux_amd64`. Options: `-token=` (enrol in another policy), `-fleet=`, `-delay-enroll=`, `-timeout=`. The docs advise against Fleet's "Add Agent" button.
+  - An agent from Downloads joins **`endpoints-initial`** (Elastic Defend, Osquery Manager, System, Windows). Its System integration reads the host's `/var/log/auth.log*`, `/var/log/syslog*`, `/var/log/messages*`.
+  - Don't change SO's own policies, their settings or their enrolment tokens.
+- **Replaying old log files** (day 5.1, AIT): use a **dedicated policy** with the file integrations pointed at the dataset, and enrol the reading host in it with `-token`. Then the host's own logs aren't shipped and SO's policies stay untouched. Details in [5.1.AIT-log-dataset.md, section "Host logs"](../data-sources/5.1.AIT-log-dataset.md#host-logs).
 - **Lab design point:** the victims' agents must reach SO's management IP on `so-net`, which has internet. That conflicts with the "no route out" rule for detonation (open item in fase 0, section 0D).
 - **Status:** not done; planned with the Windows and Linux victim VMs (fase 0, 0C/0F).
 
@@ -105,7 +111,9 @@ SO runs an Elastic Fleet server. Endpoints install Elastic Agent (installers in 
 SO can receive syslog from network devices and servers (firewalls such as pfSense, routers, Linux hosts, applications). The sending IP must be allowed in the firewall's syslog hostgroup.
 
 - **Good for:** the "Infrastructure" row of the 0F source table: firewall logs give an extra view of the same flows Zeek sees.
-- **Status:** not tried. Check which port and parser SO 2.4 uses, and how the events are labelled (`event.module`/`event.dataset`), on the lab SO.
+- **From the SO 2.4 docs** (2026-12-29, [Syslog](https://docs.securityonion.net/en/2.4/syslog.html), [Elastic Fleet](https://docs.securityonion.net/en/2.4/elastic-fleet.html)): open it with the `syslog` hostgroup. The grid nodes' policy (`so-grid-nodes_general` in Fleet, "SO-Grid-Nodes" in the docs) already has the `syslog-tcp-514` and `syslog-udp-514` Custom Logs inputs. If the device has its own Elastic integration, the docs recommend that instead, because it parses the data. Custom parsing goes in Elasticsearch ingest pipelines.
+- **Not for log files with ground truth:** each line loses its file name and line number. It's unknown whether the event time is parsed or taken as the time of arrival.
+- **Status:** not tried. Still to check on the lab SO: the `event.module`/`event.dataset` it sets, and the timestamp.
 
 ## 8. Fleet integrations on SO's own agent
 
@@ -113,6 +121,12 @@ The SO nodes run Elastic Agent themselves, so Elastic integrations can be added 
 
 - **Good for:** sources with no agent of their own (an application log on a shared folder, a cloud audit log).
 - **Watch out:** SO manages some Fleet policies itself. Add integrations the way the SO docs describe, so a Salt run doesn't undo them.
+- **From the SO 2.4 docs** (2026-12-29, [Third Party Integrations](https://docs.securityonion.net/en/2.4/third-party-integrations.html)):
+  - Steps: Fleet → Agent policies → choose a policy → Add Integration.
+  - Which policy: integrations that **pull** data go on the Fleet Server policy. Integrations that **listen** (syslog, netflow) go there too, or on the Grid Nodes policy with firewall rules that don't open the port on every node. A listening integration usually defaults to `localhost`, so set it to `0.0.0.0`.
+  - Which integrations are supported, by release: `system`, `log` (Custom Logs) 2.4.10; `apache`, `auditd` 2.4.20; `journald` 2.4.60; also `tcp`, `udp`, `netflow`, `pfsense`. They're Elastic's, and SO supports them as "best effort". Not updated automatically (`elasticfleet` → `config` → `auto_upgrade_integrations`).
+  - Their index templates are managed only after the integration is added to `manager.managed_integrations` (advanced settings).
+- **Retention and old event times** ([Elasticsearch](https://docs.securityonion.net/en/2.4/elasticsearch.html)): ILM's `min_age` counts from the index's rollover date. Size-based deletion (`retention_pct`, 50 % of `/nsm/elasticsearch` by default) removes the oldest indices first. Neither uses the event's `@timestamp`, so old-dated events shouldn't be deleted on arrival (to confirm).
 - **Status:** not tried.
 
 ## 9. Additional SO nodes
