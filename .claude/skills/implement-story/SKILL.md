@@ -1,0 +1,60 @@
+---
+name: implement-story
+description: Implement one injection-pipeline user story (PL-xx) from to-do/pipeline-stories/ in ingest-data/, following the plan's binding rules - read the story, copy (never call) the logic from docs/data-sources/, write the code and its tests, run the tests, get a story-reviewer verdict, update the story's Log and status. Use when the user says "/implement-story PL-03", "implement the next story", or names a PL story to build.
+---
+
+# Implement a pipeline user story
+
+The argument is a story id (`PL-03`). Without one, pick the first story in the index of `to-do/pipeline-stories/README.md` whose status is ⬜ and whose dependencies are all 🔄 (awaiting review) or ✅, and say which one you picked before starting.
+
+## 1. Check where you are
+
+- `git remote -v`. **Empty** (the local-only clone): local git is allowed (step 7). **Not empty** (GitHub or the UPM server clone): no git writes at all; the user commits.
+- `python3 --version`: is Python 3.9+ available? If not, you can't run tests: say so, review statically, and leave every test command in the Hand-off for the user.
+- `systemd-detect-virt`: `oracle` means you're inside a VirtualBox guest (Kali), where integration tests may run. Anywhere else: unit tests only.
+
+## 2. Read, in this order
+
+1. `to-do/pipeline-stories/README.md`, sections 1–4. They're binding: CLI, decisions D1–D11, layout, testing rules.
+2. The story file: Story, Read first, Copy from, Scope, Acceptance criteria, Tests, Regression, Hand-off.
+3. Everything under "Read first" and the exact functions under "Copy from".
+4. The code that already exists in `ingest-data/` that the story builds on (its dependencies).
+
+If a dependency isn't implemented, or the story contradicts the README, stop and ask. Don't guess.
+
+## 3. Plan (show it before writing code)
+
+- The files to create or change.
+- One line per acceptance criterion: the test that will prove it (`tests/unit/test_x.py::test_name`).
+- Anything you'll copy, with its source (`file:function`).
+
+## 4. Build
+
+- Copy the logic into the module the story names; refactor it to the pipeline's interfaces. **Never import or run anything under `docs/data-sources/`** (D3).
+- Every subprocess goes through `pipeline/runner.py` (D9); standard library only; Python 3.9 syntax.
+- Write the tests together with the code: unit tests with `FakeRunner` and fixtures built in code; no network, no SO, no dataset in unit tests.
+- Big or intermediate files: call the PL-08 hook that applies (D11).
+- LF line endings, UTF-8; no section sign in Markdown.
+
+## 5. Test
+
+- Always (if Python is available): `python3 -m py_compile` on the touched files, then `python3 ingest-data/tests/run.py unit`.
+- Integration (`PIPELINE_IT=1`) only inside the Kali VM, and only if the story lists it.
+- **Never** run regression tests or `data-pipeline.py … ingest` yourself: they change SO. They're for the user's final acceptance.
+- Fix until the unit level is green. Don't weaken or delete a test to make it pass. If a criterion turns out to be wrong, stop and ask.
+
+## 6. Review
+
+Run the `story-reviewer` agent with the story id. Fix every FAIL and every rule violation it reports, re-run the unit tests, and run the reviewer again if anything changed.
+
+## 7. Record
+
+- In the story file:
+  - Status: `🔄` with "implemented YYYY-MM-DD, awaiting user review". **Never ✅**: the user sets ✅ after the final acceptance test and code review, before anything goes to GitHub.
+  - Log: the date, the files changed, the unit result (counts and the results-file path), the reviewer's verdict and table, and the integration/regression commands still to run.
+- The same status in the README's story index.
+- **Local-only clone only:** one commit per story, `git add` the story's files only, message `PL-xx: <story title>`. Never add a remote, never push. In a clone with a remote, skip this and list the files ready to commit instead.
+
+## 8. Report to the user
+
+Short: what was built, the unit result, the reviewer's verdict, and the Hand-off commands the user still has to run for the final acceptance (integration on Kali, regression on Kali + SO).
