@@ -1,46 +1,44 @@
 # so-threat-fusion
 
-TFM project. A data fusion and threat intelligence layer built on top of [Security Onion](https://securityonionsolutions.com/).
+TFM (master's thesis, UPM): *Diseño de un entorno reproducible de emulación de ataques sobre Security Onion para la evaluación de la detección y el análisis proactivo de amenazas, con aplicación docente en ciberseguridad.*
 
-Security Onion handles ingestion, normalization, storage, and alerting. This project adds:
-1. **Cross-source event correlation** — links Zeek, Suricata, and Sysmon events by shared entity and time window into fused attack clusters
-2. **LLM enrichment** — evaluates GPT-4o vs. Mistral 7B for automated threat narrative and ATT&CK mapping generation
-3. **STIX/TAXII export** — serializes enriched clusters to STIX 2.1 and publishes via a TAXII 2.1 server
+A reproducible attack-emulation environment on [Security Onion](https://securityonionsolutions.com/) 2.4 (SO), used to:
 
-## Requirements
+1. **Research SO's detection and threat-hunting capabilities:** what Zeek, Suricata and the SOC interface (Alerts, Hunt, Cases, CyberChef) detect and correlate natively across the phases of an attack, measured on known scenarios that trace to MITRE ATT&CK.
+2. **Inject pre-captured attack scenarios** (PCAP, EVTX) into SO by script, so that each scenario can be reset and repeated with the same result.
+3. **Run a teaching lab:** a scenario catalogue and guided practicals (alert triage, detection engineering, threat hunting) for cybersecurity courses, with a deployment guide for university infrastructure.
 
-- Security Onion standalone node with Elasticsearch accessible via API
-- Python 3.11+
-- Docker (for OpenTAXII)
-- Ollama with Mistral 7B pulled locally
-- OpenAI API key (for GPT-4o comparison)
+SO does all the detection. This project prepares, loads and checks the data, and documents what SO shows.
 
-## Repository Structure
+## Lab
+
+- **SO Standalone** VM and a **Kali** injector VM on VirtualBox, on the UPM server (or the laptop, by hand).
+- Networks: `so-net` (NAT Network, management, `10.0.2.0/24`) and `internal-net` (monitoring: Kali replays traffic here).
+- Data goes in with SO's own tools: `so-import-pcap`, `so-import-evtx`, or `tcpreplay` from Kali.
+
+## Repository structure
 
 ```
 so-threat-fusion/
-│
-├── fusion_engine.py        # Queries ES, correlates events, writes clusters to ES
-├── llm_evaluator.py        # Sends fused clusters to LLMs, scores responses
-├── stix_exporter.py        # Serializes clusters to STIX 2.1, publishes to TAXII
-│
-├── config.yaml             # ES host, time windows, ATT&CK mappings, model names
-├── docker-compose.yml      # OpenTAXII server
-├── requirements.txt
-│
-├── scenarios/              # Atomic Red Team run configs and ground-truth labels
-│   └── lateral_movement/
-│
-├── output/                 # Generated STIX bundles (gitignored if sensitive)
-│
-├── evaluation/             # LLM scoring results, metrics tables
-│
-├── docs/                   # Architecture diagrams, gap analysis, thesis chapters
-│
-├── to-do/                 # Planning.md, plan-SO-lab.md, per-phase to-do lists
+├── install/
+│   ├── security-onion/   # numbered scripts: download ISO → create VM → installer → forwards/snapshot; student command
+│   └── kali/             # Kali image download, VM creation, smoke tests
+├── docs/
+│   ├── install/          # install guides: laptop (GUI) and UPM server (headless), Kali
+│   ├── data-sources/     # one doc + script folder per dataset (MTA, EVTX-ATTACK-SAMPLES, CICIDS2017, AIT-LDS)
+│   ├── SO-knowledge/     # SO feature survey (EN + ES)
+│   ├── useful/           # SO gotchas, hunt guide, measured findings per dataset
+│   └── capacity/         # host capacity check for student environments
+├── to-do/                # Planning.md and one to-do list per phase
 └── CLAUDE.md
 ```
 
+Each dataset folder in `docs/data-sources/` follows one pattern: a JSON that pins the selection (ids, hashes, expected alerts), a download and analysis script (run on Kali), an ingestion script, and a readme. The scripts are Python standard library only and run inside the lab VMs, never on the host.
+
 ## Status
 
-Planning complete. Implementation not started. See [to-do/Planning.md](to-do/Planning.md) for the phase-by-phase plan.
+- Lab infrastructure: SO and Kali built by script on the UPM server.
+- Datasets in SO, loaded by script: Malware Traffic Analysis PCAPs, EVTX-ATTACK-SAMPLES, CICIDS2017 slices, AIT-LDS v2 (`russellmitchell`).
+- Next: the unified injection pipeline (scenario manifest, verify, reset, repro), the research document, and the lab practicals.
+
+See [to-do/Planning.md](to-do/Planning.md) for the plan and the per-phase to-do lists.

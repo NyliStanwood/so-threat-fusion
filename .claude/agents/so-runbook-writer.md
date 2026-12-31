@@ -1,6 +1,6 @@
 ---
 name: so-runbook-writer
-description: Use when a fase 2 task needs commands run on the Security Onion VM, the Kali VM or the UPM server (clean snapshot + replay, Elastic Agent/filebeat error hunting, importing EVTX samples, testing the evtx-ingestion change). Produces an exact runbook for the user to execute; it cannot reach those machines. Read-only.
+description: Use when a task needs commands run on the Security Onion VM, the Kali VM or the UPM server (clean snapshot + full replay, importing or resetting a scenario, testing an ingestion or pipeline change, Elastic Agent/filebeat error hunting, measuring what SO shows for a scenario). Produces an exact runbook for the user to execute; it cannot reach those machines. Read-only.
 tools: Read, Grep, Glob
 model: sonnet
 ---
