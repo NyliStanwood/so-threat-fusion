@@ -1,9 +1,9 @@
 # AIT-LDS: lessons learned for the fusion engine and the ingestion pipeline
 
-What testbed russellmitchell (`ait-1`) of the AIT Log Data Set V2 taught so far (2026-12-28 to 2026-12-30). The data comes from three places:
+What testbed russellmitchell (`ait-1`) of the AIT Log Data Set V2 taught so far (2026-12-28 to 2026-12-31). The data comes from three places:
 - the exploration on Kali (steps 1–8);
 - the first import into SO: the PCAP slices of `intranet_server` and `internal_share`, shifted to now (step 9);
-- the host logs loaded straight into Elasticsearch (route C): Apache access (step 10), `auth.log` (step 11), `openvpn.log` (step 12), `audit.log` (step 13), `dnsmasq.log` (step 14) and the Apache error log (step 15).
+- the host logs loaded straight into Elasticsearch (route C): Apache access (step 10), `auth.log` (step 11), `openvpn.log` (step 12), `audit.log` (step 13), `dnsmasq.log` (step 14) and the Apache error log (step 15); and the scripts that repeat it all (Annex B, S1–S4, 2026-12-31).
 
 The evidence and the exact commands and queries are in the Run log of [5.1.AIT-log-dataset.md](../data-sources/5.1.AIT-log-dataset.md). The scripts will be in [5.AIT-log-dataset/](../data-sources/5.AIT-log-dataset/).
 
@@ -106,6 +106,9 @@ Read this file together with [CICID-lessons-learned.md](CICID-lessons-learned.md
 | A big log loads in parts | `dnsmasq.log` (step 14c): 254,651 documents, about 250 MB of NDJSON, in 13 `_bulk` requests of 20,000 (about 20 MB each, below ES's 100 MB limit). All 201, in seconds per part | The loader writes numbered parts and the SO side loops over them; a rerun deletes the data stream first |
 | Check the unparsed shapes before loading | 14a's first run left 10,554 dnsmasq lines without `event.action` (`nameserver … refused to do a recursive query`), 116 of them labelled. A regex was added and the log reloaded | The loader prints the top shapes it couldn't parse; any frequent shape gets a regex before the load |
 | SO's Apache error pipeline keeps the text searchable, but adds no `related.ip` | `logs-apache.error-2.1.1` (step 15b): the raw line goes to `event.original`, `message` keeps the text after the brackets; `source.port` is parsed; the `AH` code stays in `message`; no URL fields; unlike the access pipeline, the client isn't added to `related.ip`. The date needs the right weekday (`EEE MMM dd …`) | Query the attacker in error logs by `source.ip`, not `related.ip`. A loader that shifts this format must recompute the weekday |
+| Anchor the offset at the latest window end, and import once | `ait-ingestion.py` (Annex B, S3): with the offset anchored at the PCAP slice's end (04:55), the logs kept to 14:00 (dnsmasq, `internal_share`'s audit, for the end of DNSteal) would land in the future. Anchored at 14:00, the attack lands about 9 h before the import and every source keeps one offset. A second import with a new offset would put a second copy into SO at other times, so the script refuses if `import-now.json` exists | One offset per import, from the latest end of any source. Make re-imports explicit: clean SO (data streams + `_delete_by_query` on the `import.id`s), then import again |
+| The scripted import reproduces the manual one exactly | S3: after cleaning SO, a fresh import gave every data stream's count, the PCAP events per dataset (2,355 and 2,968) and `su jhall`'s alignment across auth and audit exactly as steps 9–15. S4: every labelled host-log line found in SO by `host.name` + `log.offset` (FULL MATCH). The clean-up's count found one stray document (8,531 for 8,530 lines) left over from a manual test | Count before deleting and after loading: a leftover test document is only visible as an off-by-one. The label match by byte offset is exact and cheap: use it as the evaluation's host-log ground truth |
+| One `scp` and one `ssh` per script keeps SO's prompts to three | Kali has no Elasticsearch user and no port 9200: the scripts bundle what SO needs (PCAPs, bulk parts, queries, a small runner), copy it once and run it in one `ssh -t` session, where `sudo` asks once. Python's output must be line-buffered, or it lands after `ssh`'s in a `tee` file | Same pattern for any engine job that must write into SO from outside: bundle, copy, run once on SO |
 
 ## Labels and evaluation
 
