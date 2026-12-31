@@ -29,6 +29,7 @@ so-threat-fusion/
 │   ├── SO-knowledge/     # SO feature survey (EN + ES)
 │   ├── useful/           # SO gotchas, hunt guide, measured findings per dataset
 │   └── capacity/         # host capacity check for student environments
+├── labs/                 # teaching lab: plan, lab drafts L1–L5, scenario catalogue
 ├── to-do/                # Planning.md and one to-do list per phase
 └── CLAUDE.md
 ```
