@@ -24,7 +24,7 @@ Every scenario of the brainstorm catalogue [Scenarios.md](../../docs/useful/work
 | S01 | S0 Support | Noisy alert queue, a few real threats inside (multi-customer SOC) | P1 | 🔔 | T1110.001, T1190, + the MTA infections (to map) | `cic-10` + `cic-4` + MTA `id-7`, `id-6`, `id-1`, side by side. **Needs SO config:** `HOME_NET` += `198.71.247.91` for `id-1` | 🔄 | L2 | [S01](S01-alert-queue.md) |
 | S02 | S0 Support | Detection showcase: one hit per detection type | P1 | 🔔 | n/a | Partly: smoke tests 1–5 (Suricata), any EVTX sample with an alert (Sigma). YARA needs Strelka (disabled) | ⬜ | — (optional "Detections" lab) | — |
 | S10 | S1 Initial access & discovery | External reconnaissance and port scan | P1 | 🔔 | T1595, T1046 | Smoke test 3 (nmap from Kali, live); alt. `cic-11` | ✅ | L1 | [S10](S10-port-scan.md) |
-| S11 | S1 Initial access & discovery | Web application attack (→ webshell) | P1 | 🔔 | T1190, T1110, T1059.007, T1505.003 | CICIDS `cic-5` (brute force, XSS, SQLi); EVTX `evtx-1` (IIS webshell, a different host) | 🔄 | L3, L5 | [S11](S11-web-attack.md) |
+| S11 | S1 Initial access & discovery | Web application attack (→ webshell) | P1 | 🔔 | T1190, T1110, T1059.007, T1505.003 | CICIDS `cic-5` (brute force, XSS, SQLi); EVTX `evtx-1` (IIS webshell, a different host; optional, loaded on its own) | ✅ | L3, L5 | [S11](S11-web-attack.md) |
 | S12 | S1 Initial access & discovery | Malicious download → infection spreading in AD | P1 | 🔔 | T1189, T1204, T1105, T1021.002 | MTA `id-5` (Emotet + Trickbot, reaches the DC) | 🔄 | L3 | [S12](S12-malware-infection.md) |
 | S13 | S1 Initial access & discovery | Phishing with a macro document → PowerShell | P2 | 🔔 | T1566.001, T1059.001, T1027 | Only the PowerShell part: `evtx-4` | ⬜ | — | — |
 | S14 | S1 Initial access & discovery | Internal discovery after the foothold | P2 | 🔔/🔍 | T1046, T1018, T1087, T1135 | EVTX `evtx-15` (BloodHound), `evtx-16` (`net group`), not tested in SO yet; `cic-1` internal scan | 🔄 | — | — |
@@ -41,7 +41,7 @@ Every scenario of the brainstorm catalogue [Scenarios.md](../../docs/useful/work
 | S35 | S3 Threat hunting | Insider data collection | P2 | 🔍 | T1039, T1567 | none | ⬜ | — | — |
 | S36 | S3 Threat hunting | Clean hunt (negative control) | P2 | 🔍 | none | Same data as S00 (`cic-10`) | ✅ | L4 (control), L5 (false positives) | [S00](S00-benign-baseline.md) |
 
-**In numbers:** 20 scenarios. 9 cards cover 11 of them (S20 and S21 share a card; S36 uses S00's). With data in SO: 7 ✅, 8 🔄, 5 ⬜ (S02, S13, S32, S33, S35).
+**In numbers:** 20 scenarios. 9 cards cover 11 of them (S20 and S21 share a card; S36 uses S00's). With data in SO: 8 ✅, 7 🔄, 5 ⬜ (S02, S13, S32, S33, S35).
 
 ## Known gaps in v1
 
