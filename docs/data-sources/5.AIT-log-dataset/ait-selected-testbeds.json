@@ -28,6 +28,16 @@
         "run3": ["intranet_server", "internal_share", "inet-firewall", "vpn", "webserver", "mail", "cloud_share"]
       },
       "pcap_glob": "gather/{sensor}/logs/suricata/log.pcap.*",
+      "slice_md5": {
+        "note": "MD5 of each slice cut by ait-analysis.py (editcap -F pcap, deterministic; measured 2026-12-31, the same as Annex A step 7's cut). For the reproducibility check.",
+        "intranet_server-log.pcap.1642684613.pcap": "f1ebf563a4dc9544f8ea48f3696d289e",
+        "internal_share-log.pcap.1642684613.pcap": "6b1d86e34eaef8f697f09b94f15176d5",
+        "inet-firewall-log.pcap.1642957916.pcap": "a07838829bfbbb0061d84daeeac798ec",
+        "vpn-log.pcap.1642964618.pcap": "28fcbb5f03917e38408cc887a688b845",
+        "webserver-log.pcap.1642684648.pcap": "b4498c9bf5865d6b4531f5dee8f8412a",
+        "mail-log.pcap.1642684586.pcap": "71deb5bfd44f9073f04f4388c07da2ee",
+        "cloud_share-log.pcap.1642684647.pcap": "ec8373c5c7cf02706d3ae73dda20405a"
+      },
       "hosts": {
         "intranet_server": {"name": "intranet-server", "hostname": "intranet-server", "ip": ["10.143.2.4"]},
         "internal_share": {"name": "internal-share", "hostname": "internal-share", "ip": ["10.143.0.103"]},
@@ -52,7 +62,7 @@
          "extra": {"destination.ip": "10.143.2.4", "related.ip": ["10.143.2.4"]}, "step": 15},
         {"host": "intranet_server", "file": "logs/auth.log",
          "dataset": "system.auth", "route": "so-pipeline", "time": "syslog", "end": 1643000100,
-         "extra": {"input.type": "log"}, "step": 11},
+         "extra": {"input.type": "log", "event.timezone": "UTC"}, "step": 11},
         {"host": "intranet_server", "file": "logs/audit/audit.log",
          "dataset": "auditd.log", "route": "so-pipeline", "time": "audit-epoch", "end": 1643000100,
          "extra": {"input.type": "log"}, "step": 13},
