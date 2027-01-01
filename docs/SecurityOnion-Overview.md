@@ -76,13 +76,15 @@ It is a **data collection and alerting platform** it doesn't do correlation or r
 | Type | Min RAM | Min Cores | Storage | Use Case |
 |---|---|---|---|---|
 | **Import** | 4 GB | 2 | 50 GB | Offline PCAP/EVTX forensics only — no live traffic |
-| **Evaluation** | 8 GB | 4 | 200 GB | Short-term testing with a live TAP/SPAN port |
-| **Standalone** | 16–24 GB | 4 | 200 GB+ | Lab, POC, TFM — all components on one machine |
+| **Evaluation** | 8 GB | 4 | 200 GB | Short-term testing with a live TAP/SPAN port; "NOT designed for production usage" |
+| **Standalone** | 24 GB | 4 | 200 GB | Lab, POC, TFM — all components on one machine |
 | **Sensor node** | 12 GB | 4 | 200 GB | Distributed: capture + detection only |
 | **Search node** | 16 GB | 4 | 200 GB | Distributed: Elasticsearch indexing |
-| **Manager node** | 16–128 GB | 4–8 | 200 GB–2 TB | Distributed: SOC UI, Kibana, cluster management |
+| **Manager node** | 16 GB (16–128 GB with local search) | 4 (8 with local search) | 200 GB | Distributed: SOC UI, Kibana, cluster management |
 
-**For this TFM:** standalone is the right choice. Use at least 16 GB RAM; 24 GB is more comfortable under load.
+Source: the minimum-specs table of [SO's hardware page](https://docs.securityonion.net/en/2.4/hardware.html) (checked 2026-12-31). SO calls these "the absolute bare minimum requirements".
+
+**For this TFM:** standalone is the right choice. SO's minimum for it is **24 GB RAM**: "At the bare minimum of 24GB RAM, you may need swap space to avoid issues. Consider 32GB of RAM or more if you plan on monitoring even a small amount of network traffic." (An earlier version of this page said 16 GB; that's the figure for Manager, Search and Heavy nodes, not Standalone.)
 
 Scaling reference: each Suricata/Zeek worker handles ~200 Mbps. A saturated 1 Gbps link needs ~10+ workers.
 

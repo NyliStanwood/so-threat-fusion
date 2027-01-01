@@ -14,7 +14,7 @@ Every scenario of the brainstorm catalogue [Scenarios.md](../../docs/useful/work
 **Priority** (from `Scenarios.md`): **P1** needed for a lab to work at all · **P2** adds variety.
 **Visibility:** 🔔 raises alerts · 🔍 mostly found by hunting.
 **v1 status:** ✅ data in SO and measured · 🔄 data scripted, SO results partly measured (or the data covers the scenario only in part) · ⬜ no v1 data (gap).
-**Labs:** the five v1 labs (L1–L5), "capstone" for the sixth lab ([other-labs.md](../lab-drafts/other-labs.md)), "—" for none yet.
+**Labs:** the five v1 labs (L1–L5), "capstone" for the sixth lab ([other-labs.md](../lab-drafts/other-labs.md)),0 "—" for none yet.
 
 ## Catalogue
 

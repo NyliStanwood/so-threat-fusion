@@ -2,9 +2,11 @@
 
 # This script downloads the Security Onion ISO and verifies its integrity and authenticity.
 # It checks the SHA256 checksum and GPG signature against known values.
-# The ISO is saved in the current folder. Example usage:
+# The ISO is saved in the current folder. If a file with the right SHA256 is already there,
+# it isn't downloaded again (the signature is still checked). Example usage:
 #   On the UPM server (after scp):  mkdir -p ~/isos && cd ~/isos && bash ~/0.download-so-bash.sh
 #   Git Bash (MINGW64) on Windows:  bash /c/Users/<my_user>/Documents/so-threat-fusion/install/security-onion/0.download-so-bash.sh
+# Also called by HOME_get-SO_env.sh and LAB_get-SO_env.sh (from-scratch install).
 
 
 set -euo pipefail
@@ -47,13 +49,22 @@ fetch_url "${KEYS_URL}" - | gpg --import -
 echo "==> Downloading signature file..."
 fetch_url "${SIG_URL}" "${SIG}"
 
-echo "==> Downloading ISO (this will take a while)..."
-fetch_url "${ISO_URL}" "${ISO}"
+SHA256_ACTUAL=""
+if [[ -f "${ISO}" ]]; then
+  echo "==> ${ISO} is already here: checking its SHA256 (a minute or two)..."
+  SHA256_ACTUAL=$(sha256sum "${ISO}" | awk '{print toupper($1)}')
+fi
+if [[ "${SHA256_ACTUAL}" == "${SHA256_EXPECTED}" ]]; then
+  echo "  It matches: not downloading it again."
+else
+  [[ -n "${SHA256_ACTUAL}" ]] && echo "  It doesn't match: downloading it again."
+  echo "==> Downloading ISO (this will take a while)..."
+  fetch_url "${ISO_URL}" "${ISO}"
+  SHA256_ACTUAL=$(sha256sum "${ISO}" | awk '{print toupper($1)}')
+fi
 
 echo ""
 echo "==> Verifying checksums..."
-
-SHA256_ACTUAL=$(sha256sum "${ISO}" | awk '{print toupper($1)}')
 
 fail=0
 

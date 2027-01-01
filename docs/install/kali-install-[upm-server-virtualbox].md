@@ -39,7 +39,7 @@ Options: `KALI_VERSION=2026.4` pins the image version (default: the latest), `VN
 
 | Resource | Value | Why |
 |---|---|---|
-| VM name | `kali-injector` | Same name as in the student script [LAB-get-securityOnion-vm](../../install/security-onion/LAB-get-securityOnion-vm) |
+| VM name | `kali-injector` | Same name as in the student script [LAB_get-SO_env.sh](../../install/security-onion/LAB_get-SO_env.sh) |
 | Image | Kali pre-built **VirtualBox** image (`.7z`), only its `.vdi` disk is used | No OS install needed. The VM is created with `VBoxManage` instead of registering Kali's `.vbox` file (see the note below) |
 | RAM / CPUs | 4 GB / 2 | Per-student estimate in [host-capacity-check.md](../capacity/host-capacity-check.md) |
 | Disk | The image's VDI (dynamically allocated, ~80 GB maximum, ~15 GB used) | |
