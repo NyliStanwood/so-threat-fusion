@@ -69,6 +69,7 @@ docs/SO-install-steps-upd.docx
 docs/install/SO+kali-install-NAT Network.pdf
 docs/install/~$+kali-install-NAT Network.docx
 to-do/
+docs/useful/pipeline-ms/
 
 # SSH keys: never commit (private key gives access to the UPM server)
 marylin_ssh

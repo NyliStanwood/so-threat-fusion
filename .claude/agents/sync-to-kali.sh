@@ -4,8 +4,8 @@
 # so never edit or keep anything in it. Downloads and test results live in ~/lab-data and are not touched.
 #
 #   bash .claude/agents/sync-to-kali.sh                                           # copy only
-#   bash .claude/agents/sync-to-kali.sh python ingest-data/tests/run.py unit     # copy, then run it in ~/so-dev
-#   bash .claude/agents/sync-to-kali.sh PIPELINE_IT=1 python ingest-data/tests/run.py integration
+#   bash .claude/agents/sync-to-kali.sh python data-fusion-pipeline/tests/run.py unit     # copy, then run it in ~/so-dev
+#   bash .claude/agents/sync-to-kali.sh PIPELINE_IT=1 python data-fusion-pipeline/tests/run.py integration
 #
 # One-time setup (on the PC): a key used only for Kali
 #   ssh-keygen -t ed25519 -f ~/.ssh/kali_lab -N ""
@@ -16,7 +16,7 @@ KALI_SSH="${KALI_SSH:-kali@127.0.0.1}"        # env
 KALI_PORT="${KALI_PORT:-2223}"                # env. The forward made by 5.kali-vbox-create.sh
 KALI_KEY="${KALI_KEY:-$HOME/.ssh/kali_lab}"   # env
 REMOTE_DIR="so-dev"                           # in Kali's home. Fixed on purpose: it's deleted on every run
-FOLDERS=(ingest-data docs/data-sources labs)  # what the code and its tests read
+FOLDERS=(data-fusion-pipeline docs/data-sources labs)  # what the code and its tests read
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 die() { echo "ERROR: $*" >&2; exit 1; }
