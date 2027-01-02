@@ -5,7 +5,7 @@ ast turns source code into a tree without running it.
 import ast
 import unittest
 
-from _path import SOURCES
+from _path import SOURCES, TEST_HELPERS
 
 
 def uses_bar(hint):
@@ -23,7 +23,7 @@ class Python39Test(unittest.TestCase):
 
     def test_sources_parse_as_3_9(self):
         """AC7: every source file is valid 3.9."""
-        for path in SOURCES:
+        for path in SOURCES + TEST_HELPERS:
             tree = ast.parse(path.read_text(encoding="utf-8"), str(path), feature_version=(3, 9))
             # int | str in a type hint parses fine but fails on 3.9, so look for it by hand.
             # A node keeps its hint in "annotation" (arguments, variables) or "returns"
