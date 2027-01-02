@@ -50,7 +50,7 @@ def main():
         sys.exit(f"Not a VirtualBox VM ({virt or 'unknown'}): run this inside Kali.")
     missing = [t for t in TOOLS if not shutil.which(t)]
     if missing:
-        sys.exit(f"Missing tools: {', '.join(missing)} (they come with Kali; see 0.1.Kali-injection-tools.md).")
+        sys.exit(f"Missing tools: {', '.join(missing)} (on Kali: sudo bash install/kali/7.kali-tools.sh.")
 
     # 1. The day file, checked. cicids-download.py leaves a "<name>.sha256" note (size, mtime, hash)
     #    once a file passed the check; without a valid note, let it check (or download) the file.
