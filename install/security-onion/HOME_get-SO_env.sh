@@ -264,6 +264,11 @@ kali_stage() {
       "echo $(base64 -w0 "$HERE/../kali/6.kali-eth1-persist.sh") | base64 -d | sudo bash"; then
     echo "WARNING: could not make eth1 permanent in Kali. Run install/kali/6.kali-eth1-persist.sh inside Kali (sudo), then run this script again."
   fi
+  # The tools the data scripts need, also before the snapshot. The same two prompts.
+  if ! ssh -t -p 2223 -o StrictHostKeyChecking=accept-new kali@127.0.0.1 \
+      "echo $(base64 -w0 "$HERE/../kali/7.kali-tools.sh") | base64 -d | sudo bash"; then
+    echo "WARNING: could not install the tools in Kali. Run install/kali/7.kali-tools.sh inside Kali (sudo), then run this script again."
+  fi
   if ! kali snapshot; then
     echo "Kali: no snapshot yet. Run this script again when Kali is ready."
   fi

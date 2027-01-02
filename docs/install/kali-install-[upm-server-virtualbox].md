@@ -434,6 +434,14 @@ Two pieces, so the `clean-install` snapshot (§9) keeps them too:
 
 ---
 
+### 7.2 Install the tools
+
+The data-source scripts need tools that the image may lack (Suricata, for one). Inside Kali, from a clone of the repo, before the snapshot:
+
+```bash
+sudo bash ~/so-threat-fusion/install/kali/7.kali-tools.sh
+```
+
 ## 8. Verify
 
 | Test | Where | Command / action | Expected |
