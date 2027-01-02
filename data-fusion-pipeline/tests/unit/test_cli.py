@@ -51,10 +51,9 @@ class CliTest(unittest.TestCase):
         self.assertEqual((code, args.scenario, args.action), (0, "S01", "analysis"))
         self.assertIn("not implemented yet: analysis S01", out)
 
-    def test_ingest_and_list_reach_the_stub(self):
-        """The other valid commands reach the stub."""
+    def test_ingest_reaches_the_stub(self):
+        """A valid ingest command reaches the stub."""
         self.assertIn("not implemented yet: ingest S10", run("S10", "ingest", "--replace")[1])
-        self.assertIn("not implemented yet: list", run("--list")[1])
 
     def test_unknown_action(self):
         """AC3: an unknown action shows the valid ones."""

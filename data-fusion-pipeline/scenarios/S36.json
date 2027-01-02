@@ -1,0 +1,15 @@
+{
+  "id": "S36",
+  "family": "S3",
+  "title": "Clean hunt (negative control)",
+  "priority": "P2",
+  "status": "ready",
+  "labs": ["L4", "L5"],
+  "card": "labs/scenarios/S00-benign-baseline.md",
+  "items": [
+    {"ref": "cicids:cic-10", "role": "one benign office hour"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "notes": "Same data as S00. Load it alone: the other CICIDS slices use the same network."
+}

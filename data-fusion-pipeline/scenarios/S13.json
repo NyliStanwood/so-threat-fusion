@@ -1,0 +1,15 @@
+{
+  "id": "S13",
+  "family": "S1",
+  "title": "Phishing with a macro document, then PowerShell",
+  "priority": "P2",
+  "status": "no-data",
+  "labs": [],
+  "card": null,
+  "items": [],
+  "partial_items": ["evtx:evtx-4"],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "rework": "one recording of the whole attack, from the phishing mail or download to Office starting PowerShell. Sources to try: OTRF Security-Datasets, or our own capture. Today we only have the PowerShell part.",
+  "notes": ""
+}

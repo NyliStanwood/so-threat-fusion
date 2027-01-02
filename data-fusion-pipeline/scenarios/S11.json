@@ -1,0 +1,16 @@
+{
+  "id": "S11",
+  "family": "S1",
+  "title": "Web application attack",
+  "priority": "P1",
+  "status": "ready",
+  "labs": ["L3", "L5"],
+  "card": "labs/scenarios/S11-web-attack.md",
+  "items": [
+    {"ref": "cicids:cic-5", "role": "web attack seen on the network"},
+    {"ref": "evtx:evtx-1", "role": "webshell on a different, unrelated host", "optional": true}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "notes": "evtx:evtx-1 isn't the server that cicids:cic-5 attacks: don't load both for lab L3."
+}

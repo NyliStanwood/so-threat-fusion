@@ -1,0 +1,15 @@
+{
+  "id": "S15",
+  "family": "S1",
+  "title": "Brute force on an exposed service",
+  "priority": "P2",
+  "status": "ready",
+  "labs": [],
+  "card": null,
+  "items": [
+    {"ref": "cicids:cic-4", "role": "SSH brute force"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "notes": "Lab L2 uses the same data inside S01."
+}

@@ -1,0 +1,17 @@
+{
+  "id": "S21",
+  "family": "S2",
+  "title": "Credential access in Active Directory",
+  "priority": "P2",
+  "status": "ready",
+  "labs": ["L3"],
+  "card": "labs/scenarios/S20-windows-execution-credentials.md",
+  "items": [
+    {"ref": "evtx:evtx-3", "role": "LSASS access"},
+    {"ref": "evtx:evtx-4", "role": "LSASS dump from PowerShell"},
+    {"ref": "evtx:evtx-9", "role": "DCSync, domain controller"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "notes": "Three unrelated hosts. Shares its card and evtx:evtx-4 with S20."
+}

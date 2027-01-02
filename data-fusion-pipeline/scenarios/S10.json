@@ -1,0 +1,15 @@
+{
+  "id": "S10",
+  "family": "S1",
+  "title": "External reconnaissance and port scan",
+  "priority": "P1",
+  "status": "ready",
+  "labs": ["L1"],
+  "card": "labs/scenarios/S10-port-scan.md",
+  "items": [
+    {"ref": "live:smoke-3", "role": "port scan, sent live from Kali"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": ["2009582"], "sigma_rules": "from_items"},
+  "checks": [],
+  "notes": "Rule 2009582 is off by default in SO; the other four rules of the test are on. Alternative with more volume: cicids:cic-11."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "S00",
+  "family": "S0",
+  "title": "Benign office baseline",
+  "priority": "P1",
+  "status": "ready",
+  "labs": ["L1", "L2", "L4", "L5"],
+  "card": "labs/scenarios/S00-benign-baseline.md",
+  "items": [
+    {"ref": "cicids:cic-10", "role": "one benign office hour"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "notes": "Same network (192.168.10.0/24) as the other CICIDS slices. As a negative control, load it alone or count per import.id."
+}

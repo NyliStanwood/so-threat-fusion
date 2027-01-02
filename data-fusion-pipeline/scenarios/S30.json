@@ -1,0 +1,15 @@
+{
+  "id": "S30",
+  "family": "S3",
+  "title": "C2 beaconing",
+  "priority": "P1",
+  "status": "ready",
+  "labs": ["L4", "L5"],
+  "card": "labs/scenarios/S30-c2-beaconing.md",
+  "items": [
+    {"ref": "cicids:cic-2", "role": "five bots polling one server"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "notes": "Plain HTTP polling; HTTPS beaconing with jitter is still a gap."
+}

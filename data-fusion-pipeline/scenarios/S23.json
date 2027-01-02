@@ -1,0 +1,16 @@
+{
+  "id": "S23",
+  "family": "S2",
+  "title": "Full multi-stage intrusion",
+  "priority": "P1",
+  "status": "partial",
+  "labs": ["capstone"],
+  "card": null,
+  "items": [
+    {"ref": "ait:ait-1", "role": "the whole testbed: network and host logs"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "missing": "Scenario checks for the whole chain (VPN, webshell, reverse shell, su/sudo)",
+  "notes": "One AIT testbed in SO at a time. Same data as S31."
+}

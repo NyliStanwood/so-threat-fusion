@@ -1,0 +1,14 @@
+{
+  "id": "S33",
+  "family": "S3",
+  "title": "Living off the land",
+  "priority": "P2",
+  "status": "no-data",
+  "labs": [],
+  "card": null,
+  "items": [],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "rework": "Windows logs of built-in tools being misused (certutil, bitsadmin, rundll32, mshta). EVTX-ATTACK-SAMPLES has candidates: they must be selected, their hashes pinned, and measured in SO.",
+  "notes": ""
+}

@@ -1,0 +1,18 @@
+{
+  "id": "S14",
+  "family": "S1",
+  "title": "Internal discovery after the foothold",
+  "priority": "P2",
+  "status": "partial",
+  "labs": [],
+  "card": null,
+  "items": [
+    {"ref": "evtx:evtx-15", "role": "directory enumeration, target host"},
+    {"ref": "evtx:evtx-16", "role": "group enumeration, domain controller"},
+    {"ref": "cicids:cic-1", "role": "internal scan seen on the network"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "missing": "Sigma rules and SO counts for evtx:evtx-15 and evtx:evtx-16 (fase 1, 1C)",
+  "notes": "Separate recordings, not one incident. evtx:evtx-15 starts with a cleared log that isn't part of the attack."
+}

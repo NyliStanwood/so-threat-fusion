@@ -1,0 +1,17 @@
+{
+  "id": "S20",
+  "family": "S2",
+  "title": "Execution and persistence on a Windows host",
+  "priority": "P1",
+  "status": "partial",
+  "labs": ["L3"],
+  "card": "labs/scenarios/S20-windows-execution-credentials.md",
+  "items": [
+    {"ref": "evtx:evtx-4", "role": "execution (PowerShell)"},
+    {"ref": "evtx:evtx-13", "role": "persistence (service installed)"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "missing": "Sigma rules and SO counts for evtx:evtx-13 (fase 1, 1C)",
+  "notes": "Two separate samples, not one incident. Scheduled tasks and Run keys are still a gap. Shares its card and evtx:evtx-4 with S21."
+}

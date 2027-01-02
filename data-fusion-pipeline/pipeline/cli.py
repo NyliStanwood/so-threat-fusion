@@ -6,6 +6,7 @@ import argparse
 import re
 import sys
 
+from . import manifest as manifests
 from .runner import CommandError, Runner
 
 # Exit codes: the number the program hands back to the shell ("echo $?" shows it).
@@ -41,13 +42,13 @@ def build_parser():
         epilog="Exit codes: 0 success, 1 verification failed, 2 usage or preflight error, 3 no data yet.")
     # nargs="?" makes these two optional here, because --list is used without them.
     # type= is the function that checks and tidies up what was typed.
-    # Any two digits pass here. Whether the scenario exists is checked later, by its manifest (PL-04).
+    # Any two digits pass here. Whether the scenario exists is checked later, when its manifest is read.
     parser.add_argument("scenario", nargs="?", type=scenario_id, metavar="scenario-id",
                         help="S00 ... S36, any case")
     parser.add_argument("action", nargs="?", type=action_name, metavar="analysis|ingest",
                         help="analysis: download and describe the data; ingest: load it into SO and verify")
     # action="store_true": a switch that is False unless it's typed.
-    parser.add_argument("--list", action="store_true", help="list the scenarios")
+    parser.add_argument("--list", action="store_true", help="list the scenarios that have data")
     parser.add_argument("--dry-run", action="store_true", help="print the commands, change nothing")
     parser.add_argument("--replace", action="store_true", help="with ingest: delete the previous imports first")
     parser.add_argument("--with-optional", action="store_true", help="include the manifest's optional items")
@@ -65,13 +66,36 @@ def check_combinations(parser, args):
         parser.error("--replace only applies to ingest")
 
 
+def print_list():
+    """Print one line per scenario that has data.
+
+    No titles: students see this, and a title can give the answer.
+    """
+    row = "{:<4} {:<7} {:<8} {:<17} {}"  # column widths; < means aligned to the left
+    print(row.format("Id", "Family", "Status", "Items", "Labs"))
+    for manifest in manifests.all():
+        if manifest["status"] == "no-data":
+            continue  # nothing to run, so it would only confuse
+        optional = [item for item in manifest["items"] if item.get("optional")]
+        count = str(len(manifest["items"]) - len(optional))
+        if optional:
+            count += f" (+{len(optional)} optional)"
+        labs = ", ".join(manifest["labs"]) or "-"  # an empty text counts as false, so "-" is used
+        print(row.format(manifest["id"], manifest["family"], manifest["status"], count, labs))
+
+
 def dispatch(args, runner):
-    """Call the step that was asked for. A stub for now: later stories fill it in."""
+    """Call the step that was asked for. analysis and ingest are stubs: later stories fill them in."""
     if args.list:
-        step = "list"
-    else:
-        step = f"{args.action} {args.scenario}"
-    print(f"not implemented yet: {step}")
+        print_list()
+        return OK
+    manifest = manifests.load(args.scenario)
+    if manifest["status"] == "no-data":
+        print(f"{args.scenario} can't be run yet: the pipeline has no data for it.")
+        print(f"Data needed: {manifest['rework']}")
+        print("To see the scenarios you can run, use --list.")
+        return NO_DATA
+    print(f"not implemented yet: {args.action} {args.scenario}")
     return OK
 
 
@@ -99,6 +123,7 @@ def main(argv=None, runner=None):
         if runner is None:
             runner = Runner(dry_run=args.dry_run)
         return dispatch(args, runner)
-    except CommandError as problem:  # a program the pipeline called has failed
+    # A program the pipeline called has failed, or the scenario's manifest can't be used.
+    except (CommandError, manifests.ManifestError) as problem:
         print(problem, file=sys.stderr)
         return USAGE

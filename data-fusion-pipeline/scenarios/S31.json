@@ -1,0 +1,15 @@
+{
+  "id": "S31",
+  "family": "S3",
+  "title": "DNS tunnelling / exfiltration",
+  "priority": "P1",
+  "status": "ready",
+  "labs": ["L4", "L5"],
+  "card": "labs/scenarios/S31-dns-exfiltration.md",
+  "items": [
+    {"ref": "ait:ait-1", "role": "the whole testbed: network and host logs"}
+  ],
+  "so_prepare": {"home_net_add": "from_items", "suricata_rules": [], "sigma_rules": "from_items"},
+  "checks": [],
+  "notes": "One AIT testbed in SO at a time. Same data as S23."
+}
