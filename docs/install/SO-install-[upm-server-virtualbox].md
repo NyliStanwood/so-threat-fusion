@@ -134,7 +134,7 @@ When asked, create a VNC console password. Don't reuse your server password. VNC
 
 🔑 **Lab VNC password (shared with the tutor):** `1q2w3e4r`
 
-> ⚠️ **Security:** this password is documented on purpose so the tutor can open the console, and is acceptable only in this isolated lab. In production, keep a randomly generated password in a vault, and use a console with TLS and per-user login. See [§11 of the plan](SO-plan-for-upm-server-VirtualBox.md#11-security-lab-shortcuts-vs-production-practice).
+> ⚠️ **Security:** this password is documented on purpose so the tutor can open the console, and is acceptable only in this isolated lab. In production, keep a randomly generated password in a vault, and use a console with TLS and per-user login.
 
 The script ends by checking that the disk is attached to SATA port 0 and that the host I/O cache is on. It stops if the VM already exists.
 
