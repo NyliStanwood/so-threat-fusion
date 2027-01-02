@@ -3,9 +3,9 @@
 # Runs on the PC (Git Bash), not in Kali. The copy goes to ~/so-dev on Kali: that folder is DELETED first,
 # so never edit or keep anything in it. Downloads and test results live in ~/lab-data and are not touched.
 #
-#   bash install/kali/sync-to-kali.sh                                           # copy only
-#   bash install/kali/sync-to-kali.sh python ingest-data/tests/run.py unit     # copy, then run it in ~/so-dev
-#   bash install/kali/sync-to-kali.sh PIPELINE_IT=1 python ingest-data/tests/run.py integration
+#   bash .claude/agents/sync-to-kali.sh                                           # copy only
+#   bash .claude/agents/sync-to-kali.sh python ingest-data/tests/run.py unit     # copy, then run it in ~/so-dev
+#   bash .claude/agents/sync-to-kali.sh PIPELINE_IT=1 python ingest-data/tests/run.py integration
 #
 # One-time setup (on the PC): a key used only for Kali
 #   ssh-keygen -t ed25519 -f ~/.ssh/kali_lab -N ""

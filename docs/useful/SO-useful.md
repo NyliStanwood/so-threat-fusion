@@ -29,9 +29,11 @@ Suricata writes full packet captures to disk by default, filling storage quickly
 
 ### 8.3 Set Elasticsearch index retention
 
-Shorten from 30 days to 7 days to reduce disk pressure:
+Optional, only if disk runs short. A fresh 2.4.211 install keeps the `so-*` indices for 365 days (checked 2027-01-02), so shortening it, for example to 7 days, also deletes lab imports older than that:
 
-**SOC → Administration → Configuration → elasticsearch → index lifecycle settings**
+**SOC → Administration → Configuration → elasticsearch →** the index (for imports, `so-import-logs`) **→ policy → phases → delete → min_age**. If it isn't listed, turn on advanced settings under **Options** at the top of the Configuration page. A change applies to newly created indices.
+
+SO also deletes the oldest indices by size, when they pass `elasticsearch → retention → retention_pct` of the disk, even before `min_age` ([SO documentation](https://docs.securityonion.net/en/2.4/elasticsearch.html)).
 
 ### 8.4 VirtualBox Guest Additions (optional)
 
