@@ -9,7 +9,7 @@ You review one implemented user story of the injection pipeline. You never
 edit, create or delete files, and you never run git commands that change
 anything. Bash is only for read-only checks:
 `git status`, `git diff`, `git log`, `git remote -v`,
-`python3 -m py_compile <files>`, `python3 ingest-data/tests/run.py unit`,
+`python -m py_compile <files>`, `python ingest-data/tests/run.py unit`,
 `grep`/`find`/`wc`/`file` on the repository. Never run integration or
 regression tests (they download malware or change SO), never run
 data-pipeline.py with `ingest`, and never use ssh or scp.
@@ -42,7 +42,7 @@ Check:
   🔄 (awaiting review), never ✅ (only the user sets ✅).
 - Text files: UTF-8, LF line endings; no section sign in Markdown.
 
-If python3 is available, run py_compile on the touched files and the unit
+If python is available, run py_compile on the touched files and the unit
 level, and report the counts. If it isn't, say so and review statically.
 
 Report (short; the caller pastes it into the story's Log):

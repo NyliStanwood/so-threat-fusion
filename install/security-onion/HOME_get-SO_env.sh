@@ -32,10 +32,16 @@ export BASE_FOLDER="${BASE_FOLDER:-$HOME/VirtualBox VMs}"
 ISO_DIR="${ISO_DIR:-$HOME/isos}"
 export ISO="$ISO_DIR/securityonion-2.4.211-20260407.iso"
 export USE_VRDE="${USE_VRDE:-no}"              # no remote console: the VM runs in a VirtualBox window
+# Installed VMs (with the clean snapshot) start headless; during an install they need a window.
+# START_TYPE=gui or START_TYPE=headless forces one for both.
+USER_START_TYPE="${START_TYPE:-}"
 export START_TYPE="${START_TYPE:-gui}"
 SO_IP="${SO_IP:-10.0.2.6}"                     # reserved before SO's setup (SO keeps the IP it gets then)
 NATNET="so-net"
 NATNET_CIDR="10.0.2.0/24"
+# env. DHCP lease length of so-net in seconds (VirtualBox's default is 600). Long leases avoid renewals during SO's
+# long setup, where a missed renewal cost the VM its address. Empty = leave VirtualBox's default.
+DHCP_LEASE_SECONDS="${DHCP_LEASE_SECONDS-86400}"
 SNAPSHOT="clean-install"
 
 WITH_KALI="${WITH_KALI:-yes}"
@@ -56,8 +62,12 @@ OVA_MEM=(  "$MEMORY_MB"     4096            )
 OVA_CPUS=( "$CPUS"          2               )
 OVA_IPS=(  "$SO_IP"         "10.0.2.5"      )
 
-msg()  { echo; for l in "$@"; do echo "== $l"; done; }
-fail() { echo; echo "ERROR: $1"; shift; for l in "$@"; do echo "       $l"; done; exit 1; }
+# Each message starts with the time and the minutes since this run began: [14:05:32 +12m]
+T0=$SECONDS
+stamp() { printf '[%s +%dm]' "$(date +%H:%M:%S)" $(( (SECONDS - T0) / 60 )); }
+msg()  { echo; local first=1 l; for l in "$@"; do if [ $first = 1 ]; then echo "== $(stamp) $l"; first=0; else echo "== $l"; fi; done; }
+fail() { echo; echo "ERROR $(stamp): $1"; shift; for l in "$@"; do echo "       $l"; done; exit 1; }
+echo "== $(stamp) $(basename "$0") started, $(date '+%Y-%m-%d')"
 ask()  { local a; read -rp "$1 [y/N] " a; [ "$a" = "y" ] || [ "$a" = "Y" ]; }
 
 # --- Checks -----------------------------------------------------------------
@@ -103,12 +113,42 @@ has_snapshot() { vminfo | grep -q "^SnapshotName[-0-9]*=\"$SNAPSHOT\"$"; }
 is_running()   { VBoxManage list runningvms | grep -q "^\"$VM_NAME\" "; }
 iso_attached() { vminfo | grep '^"IDE-1-0"=' | grep -qvE '"(emptydrive|none)"$'; }
 
+# DHCP workaround (VirtualBox 7.2.8 on Windows, seen 2027-01-01): after a VM starts, its NIC 1 often never receives the
+# DHCP reply although the server sent it (the server's lease list says "acked", so detect_ip below can't see the problem).
+# Toggling the virtual cable makes the next request work. Cause unknown. Details: local guide, section 4.3.
+KICK_DELAY="${KICK_DELAY:-60}"    # seconds the OS needs to boot before the toggle
+kick_nic() {                      # $1 = VM
+  VBoxManage controlvm "$1" setlinkstate1 off && sleep 3 && VBoxManage controlvm "$1" setlinkstate1 on
+}
+boot_and_kick() {                 # start a VM, wait for its OS to boot, then toggle NIC 1
+  local type="$USER_START_TYPE"
+  if [ -z "$type" ]; then
+    if snapshot_of "$1"; then type=headless; else type=gui; fi
+  fi
+  VBoxManage startvm "$1" --type "$type" || return 1
+  echo "Waiting ${KICK_DELAY}s for $1 to boot, then toggling its network cable (DHCP workaround)..."
+  sleep "$KICK_DELAY"
+  kick_nic "$1" || echo "WARNING: could not toggle $1's cable: run  VBoxManage controlvm $1 setlinkstate1 off; sleep 3; VBoxManage controlvm $1 setlinkstate1 on"
+}
+
 # Current DHCP lease of NIC 1 (same method as 3.so-vbox-afterinstall.sh)
 detect_ip() {
   local mac
   mac=$(vminfo | sed -n 's/^macaddress1="\(.*\)"/\1/p' | tr 'A-F' 'a-f' | sed 's/../&:/g; s/:$//')
-  VBoxManage dhcpserver findlease --network="$NATNET" --mac-address="$mac" 2>/dev/null \
-    | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1 || true
+  local ip log
+  ip=$(VBoxManage dhcpserver findlease --network="$NATNET" --mac-address="$mac" 2>/dev/null \
+    | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1 || true)
+  # findlease needs the server's .leases file, which may not be written while the server runs (seen 2027-01-02):
+  # then take the last address the server's log shows for this MAC.
+  if [ -z "$ip" ]; then
+    for log in "$HOME/.VirtualBox/$NATNET-Dhcpd.log" "$HOME/.config/VirtualBox/$NATNET-Dhcpd.log"; do
+      [ -f "$log" ] || continue
+      ip=$(grep -F "($mac)" "$log" | grep allocateAddress | tail -1 \
+        | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1 || true)
+      [ -n "$ip" ] && break
+    done
+  fi
+  echo "$ip"
 }
 
 eject_cmd="VBoxManage storageattach $VM_NAME --storagectl IDE --port 1 --device 0 --type dvddrive --medium emptydrive --forceunmount"
@@ -138,18 +178,44 @@ import_ova() {
 }
 
 # --- The network, then Kali (before SO's install) -------------------------------
+# The NAT engine is its own process (VBoxNetNAT). "natnetwork start" fails without a word while the DHCP server
+# runs on its own (for example after "dhcpserver restart"), and then no VM can use the network: check, and repair.
+natnet_running() {
+  if command -v tasklist >/dev/null 2>&1; then tasklist 2>/dev/null | grep -qi "VBoxNetNAT"   # Git Bash
+  else pgrep -f VBoxNetNAT >/dev/null 2>&1; fi
+}
+start_natnet() {
+  VBoxManage natnetwork start --netname "$NATNET" 2>/dev/null || true   # fails harmlessly if running
+  sleep 3
+  if ! natnet_running; then
+    VBoxManage dhcpserver stop --network="$NATNET" 2>/dev/null || true
+    VBoxManage natnetwork start --netname "$NATNET" 2>/dev/null || true
+    sleep 3
+    natnet_running || echo "WARNING: the NAT engine (VBoxNetNAT) is not running: VMs on $NATNET won't get an address. Try: VBoxManage natnetwork start --netname $NATNET"
+  fi
+}
+
 ensure_natnet() {
   if VBoxManage natnetwork list | grep -qw "$NATNET"; then
     echo "NAT Network '$NATNET' already exists, reusing it"
   else
     VBoxManage natnetwork add --netname "$NATNET" --network "$NATNET_CIDR" --enable --dhcp on
   fi
-  VBoxManage natnetwork start --netname "$NATNET" 2>/dev/null || true
+  start_natnet
+  # Long leases. The DHCP server only exists once the network has started, and takes the change after a restart
+  # (the NAT engine is already up by now, so the restart is safe).
+  if [ -n "$DHCP_LEASE_SECONDS" ]; then
+    if VBoxManage dhcpserver modify --network="$NATNET" --default-lease-time="$DHCP_LEASE_SECONDS" --max-lease-time="$DHCP_LEASE_SECONDS"; then
+      VBoxManage dhcpserver restart --network="$NATNET"
+    else
+      echo "WARNING: could not set the DHCP lease time on $NATNET"
+    fi
+  fi
 }
 
 kali() {   # the Kali script with this PC's settings (they override the exported SO sizes)
   env CPUS="$KALI_CPUS" MEMORY_MB="$KALI_MEMORY_MB" DL_DIR="$KALI_DL_DIR" KALI_IP_RESERVE="$KALI_IP" \
-      USE_VRDE=no START_TYPE="$START_TYPE" BASE_FOLDER="$BASE_FOLDER" bash "$KALI_SCRIPT" "$@"
+      KALI_IP="$KALI_IP" USE_VRDE=no START_TYPE="$START_TYPE" BASE_FOLDER="$BASE_FOLDER" bash "$KALI_SCRIPT" "$@"
 }
 
 kali_first_boot=(
@@ -170,7 +236,7 @@ kali_stage() {
         "${KALI_MEMORY_MB} MB RAM, ${KALI_CPUS} CPUs, address $KALI_IP"
     mkdir -p "$KALI_DL_DIR"
     if kali; then
-      VBoxManage startvm "$KALI_VM" --type "$START_TYPE"
+      boot_and_kick "$KALI_VM"
       KALI_NEW=yes
     else
       echo "WARNING: creating Kali failed (output above). SO goes on; run this script again to retry Kali."
@@ -179,11 +245,11 @@ kali_stage() {
   fi
   if snapshot_of "$KALI_VM"; then
     echo "Kali: $KALI_VM installed (snapshot '$SNAPSHOT' exists)."
-    running "$KALI_VM" || VBoxManage startvm "$KALI_VM" --type "$START_TYPE"
+    running "$KALI_VM" || boot_and_kick "$KALI_VM"
     return 0
   fi
   if ! running "$KALI_VM"; then
-    VBoxManage startvm "$KALI_VM" --type "$START_TYPE"
+    boot_and_kick "$KALI_VM"
     msg "Kali started. If its first-boot steps aren't done yet:" "${kali_first_boot[@]}" \
         "Then run this script again (it sets up Kali's SSH port-forward and snapshot)."
     return 0
@@ -192,6 +258,11 @@ kali_stage() {
   if ! kali forwards; then
     msg "Kali's SSH doesn't answer yet: do its first-boot steps, then run this script again." "${kali_first_boot[@]}"
     return 0
+  fi
+  # eth1 up/unmanaged for good, before the snapshot, so the snapshot has it. Two prompts: Kali's SSH password, then sudo's.
+  if ! ssh -t -p 2223 -o StrictHostKeyChecking=accept-new kali@127.0.0.1 \
+      "echo $(base64 -w0 "$HERE/../kali/6.kali-eth1-persist.sh") | base64 -d | sudo bash"; then
+    echo "WARNING: could not make eth1 permanent in Kali. Run install/kali/6.kali-eth1-persist.sh inside Kali (sudo), then run this script again."
   fi
   if ! kali snapshot; then
     echo "Kali: no snapshot yet. Run this script again when Kali is ready."
@@ -225,7 +296,9 @@ if ! vm_exists "$VM_NAME"; then
       "  1. The OS install: docs/install/SO-install-[local-virtualbox].md, section 4.1." \
       "  2. BEFORE the reboot at its end, eject the ISO (in Git Bash):" \
       "       $eject_cmd" \
-      "  3. SO's setup wizard after the reboot (section 4.2). The management IP must be $SO_IP."
+      "  3. SO's setup wizard after the reboot (section 4.2). The management IP must be $SO_IP." \
+      "     No address in SO's console (ip -br a)? Toggle its cable from Git Bash:" \
+      "       VBoxManage controlvm $VM_NAME setlinkstate1 off; sleep 3; VBoxManage controlvm $VM_NAME setlinkstate1 on"
   if [ "$KALI_NEW" = yes ]; then
     msg "Meanwhile (SO's install takes a while):" "${kali_first_boot[@]}"
   fi
@@ -235,7 +308,7 @@ fi
 
 # --- Done: the clean snapshot exists -------------------------------------------
 if has_snapshot; then
-  is_running || VBoxManage startvm "$VM_NAME" --type "$START_TYPE"
+  is_running || boot_and_kick "$VM_NAME"
   msg "$VM_NAME is installed (snapshot '$SNAPSHOT' exists) and running." \
       "Web UI: https://$SO_IP from the Kali VM's browser. SSH: ssh -p 2222 onionsec@127.0.0.1 (your installer user)." \
       "Kali: see its lines above (with WITH_KALI=no: the local guide, section 6). Then the checks of to-do fase 0, section 0F."
@@ -256,7 +329,7 @@ fi
 # --- Stage C: installed → check the address, port-forwards, snapshot --------------
 if ! is_running; then
   echo "Starting $VM_NAME..."
-  VBoxManage startvm "$VM_NAME" --type "$START_TYPE"
+  boot_and_kick "$VM_NAME"
 fi
 echo "Waiting for $VM_NAME's address (up to $WAIT_IP s)..."
 ip=""; waited=0
@@ -264,6 +337,8 @@ while [ -z "$ip" ] && [ "$waited" -lt "$WAIT_IP" ]; do
   ip=$(detect_ip)
   [ -n "$ip" ] && break
   sleep 10; waited=$((waited + 10))
+  # The DHCP restart above starts a new log, without SO's earlier lease: a cable toggle makes SO ask again
+  if [ "$waited" -eq 30 ]; then kick_nic "$VM_NAME" || true; fi
 done
 [ -n "$ip" ] || fail "no DHCP lease for $VM_NAME on $NATNET yet." "Check 'ip -br a' in the VM, then run this script again."
 [ "$ip" = "$SO_IP" ] || fail "$VM_NAME has $ip, not $SO_IP." \
@@ -271,7 +346,7 @@ done
   "the local guide, section 3.3 ('Reserve SO's address')."
 
 msg "Step 4/4: port-forwards and the clean snapshot (3.so-vbox-afterinstall.sh)"
-env -u SO_IP bash "$HERE/3.so-vbox-afterinstall.sh"
+SO_IP="$ip" bash "$HERE/3.so-vbox-afterinstall.sh"
 echo
 echo "SO needs 10-20 minutes after a boot before 'sudo so-status' shows every service OK."
 echo "The next question powers the VM off for the snapshot: answer 'N' if SO isn't ready yet, and run this script again later."

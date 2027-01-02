@@ -19,6 +19,9 @@ ISO="${ISO:-$HOME/isos/securityonion-2.4.211-20260407.iso}"          # env. No s
 
 NATNET="so-net"                # management + internet (same as the laptop setup)
 NATNET_CIDR="10.0.2.0/24"
+# env. DHCP lease length of so-net in seconds (VirtualBox's default is 600). Long leases avoid renewals during SO's
+# long setup, where a missed renewal cost the VM its address. Empty = leave VirtualBox's default.
+DHCP_LEASE_SECONDS="${DHCP_LEASE_SECONDS-86400}"
 INTNET="internal-net"          # monitor / sniffing, isolated
 # env. SO's management address, reserved in so-net's DHCP before SO's setup (SO keeps the IP it
 # gets during setup; the repo expects 10.0.2.6, and 10.0.2.15-.19 appear inside the EVTX samples).
@@ -41,12 +44,37 @@ fi
 echo "VirtualBox $(VBoxManage --version)"
 
 # --- 1. NAT Network (management) --------------------------------------------
+# The NAT engine is its own process (VBoxNetNAT). "natnetwork start" fails without a word while the DHCP server
+# runs on its own (for example after "dhcpserver restart"), and then no VM can use the network: check, and repair.
+natnet_running() {
+  if command -v tasklist >/dev/null 2>&1; then tasklist 2>/dev/null | grep -qi "VBoxNetNAT"   # Git Bash
+  else pgrep -f VBoxNetNAT >/dev/null 2>&1; fi
+}
+start_natnet() {
+  VBoxManage natnetwork start --netname "$NATNET" 2>/dev/null || true   # fails harmlessly if running
+  sleep 3
+  if ! natnet_running; then
+    VBoxManage dhcpserver stop --network="$NATNET" 2>/dev/null || true
+    VBoxManage natnetwork start --netname "$NATNET" 2>/dev/null || true
+    sleep 3
+    natnet_running || echo "WARNING: the NAT engine (VBoxNetNAT) is not running: VMs on $NATNET won't get an address. Try: VBoxManage natnetwork start --netname $NATNET"
+  fi
+}
 if VBoxManage natnetwork list | grep -qw "$NATNET"; then
   echo "NAT Network '$NATNET' already exists, reusing it"
 else
   VBoxManage natnetwork add --netname "$NATNET" --network "$NATNET_CIDR" --enable --dhcp on
 fi
-VBoxManage natnetwork start --netname "$NATNET" 2>/dev/null || true   # fails harmlessly if running
+start_natnet
+# Long leases. The DHCP server only exists once the network has started, and takes the change after a restart
+# (the NAT engine is already up by now, so the restart is safe).
+if [ -n "$DHCP_LEASE_SECONDS" ]; then
+  if VBoxManage dhcpserver modify --network="$NATNET" --default-lease-time="$DHCP_LEASE_SECONDS" --max-lease-time="$DHCP_LEASE_SECONDS"; then
+    VBoxManage dhcpserver restart --network="$NATNET"
+  else
+    echo "WARNING: could not set the DHCP lease time on $NATNET"
+  fi
+fi
 
 # --- 2. VM ------------------------------------------------------------------
 VBoxManage createvm --name "$VM_NAME" --ostype "$OS_TYPE" --basefolder "$BASE_FOLDER" --register
@@ -70,6 +98,7 @@ VBoxManage modifyvm "$VM_NAME" \
 if [ -n "$SO_IP" ]; then
   if VBoxManage dhcpserver modify --network="$NATNET" --vm="$VM_NAME" --nic=1 --fixed-address="$SO_IP"; then
     echo "Reserved $SO_IP for $VM_NAME (NIC 1) in the $NATNET DHCP server"
+    VBoxManage dhcpserver restart --network="$NATNET" || echo "WARNING: could not restart the DHCP server: the reservation may not apply"
   else
     echo "WARNING: could not reserve $SO_IP. Check the address in SO's setup summary before confirming it."
   fi

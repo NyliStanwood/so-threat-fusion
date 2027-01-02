@@ -184,6 +184,8 @@ create_vm() {
     VBoxManage dhcpserver modify --network="$NATNET" --vm="$VM_NAME" --nic=1 --fixed-address="$KALI_IP_RESERVE" \
       && echo "Reserved $KALI_IP_RESERVE for $VM_NAME (NIC 1) in the $NATNET DHCP server" \
       || echo "WARNING: could not reserve $KALI_IP_RESERVE for $VM_NAME"
+    # a running DHCP server only loads the reservation after a restart
+    VBoxManage dhcpserver restart --network="$NATNET" 2>/dev/null || true
   fi
 
   # --- Console (VNC Extension Pack, as for SO) ---
