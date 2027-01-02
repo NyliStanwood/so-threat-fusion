@@ -7,7 +7,11 @@
 # Same pattern as the networking classes (example-LAB-get-environment):
 # OVA in /mnt/tmp or $LABDIR, VMs stored in /mnt/tmp/cache/$USER, import, start.
 #
-# DRAFT: the OVA doesn't exist yet (built by build-student-env.sh, to-do fase 0 § 0E).
+# If the OVA isn't found, it offers to install Security Onion from scratch instead
+# (HOME_get-SO_env.sh: ISO download with 0.download-so-bash.sh, then scripts 1-3), with the
+# lab machine's folders. That path needs the numbered scripts next to this one.
+#
+# DRAFT: the OVA doesn't exist yet (built by build-student-env.sh, to-do fase 0, section 0E).
 # Untested. VM names, sizes and network names must match the OVA when it's built.
 
 # --- Settings ---------------------------------------------------------------
@@ -24,7 +28,9 @@ MODE=( headless         gui              headless     )   # analysis is done fro
 
 NATNET="so-net"                # management: SO, Kali (browser → SOC) and the agents
 NATNET_CIDR="10.0.2.0/24"
-SOC_URL="https://10.0.2.4"     # SO management IP fixed in the image
+SOC_URL="https://10.0.2.6"     # SO management IP fixed in the image (as in every other script)
+ISO_DIR=/mnt/tmp/isos          # from-scratch path: where the SO ISO is downloaded
+HERE="$(cd "$(dirname "$0")" && pwd)"
 
 START_TIME=$SECONDS
 
@@ -35,6 +41,32 @@ fail() { msg "ERROR: $1" "${@:2}"; exit 1; }
 [ "$#" -eq 0 ] || fail "this command takes no arguments." "Usage:  $0"
 command -v vboxmanage >/dev/null || fail "VirtualBox (vboxmanage) not found on this machine."
 
+mkdir -p "$CACHEDIR"
+vboxmanage setproperty machinefolder "$CACHEDIR"
+
+# --- Find the OVA, or offer the from-scratch install -------------------------
+if [ -f "/mnt/tmp/$OVAFILE" ]; then
+    OVA="/mnt/tmp/$OVAFILE"
+elif [ -f "$LABDIR/$OVAFILE" ]; then
+    OVA="$LABDIR/$OVAFILE"
+else
+    msg "not found /mnt/tmp/$OVAFILE (nor $LABDIR/$OVAFILE)" \
+        "" \
+        "  Either get it:  wget $DOWNLOAD_URL -O /mnt/tmp/$OVAFILE   and execute this script again," \
+        "  or install Security Onion from scratch now: the SO ISO is downloaded and checked, the VM" \
+        "  is created, and you run the installer and SO's setup wizard (about 1 hour)."
+    read -rp "Install Security Onion from scratch now? [y/N] " answer
+    if [ "$answer" = "y" ] || [ "$answer" = "Y" ]; then
+        [ -f "$HERE/HOME_get-SO_env.sh" ] || fail "HOME_get-SO_env.sh and the numbered scripts must be next to this script ($HERE)."
+        # Only SO is installed this way (Kali: the local guide, section 6). Run the command again
+        # after each manual step: it continues where it left off.
+        exec env BASE_FOLDER="$CACHEDIR" ISO_DIR="$ISO_DIR" MEMORY_MB="${MEM[0]}" CPUS="${CPUS[0]}" \
+             START_TYPE=gui bash "$HERE/HOME_get-SO_env.sh"
+    fi
+    exit 1
+fi
+
+# --- Checks for the import ----------------------------------------------------
 for vm in "${VMS[@]}"; do
     if vboxmanage list vms | grep -q "\"$vm\""; then
         fail "'$vm' virtual machine already exists in VirtualBox." \
@@ -50,20 +82,6 @@ if [ "$avail_mb" -lt "$need_mb" ]; then
 fi
 
 # --- Import -----------------------------------------------------------------
-mkdir -p "$CACHEDIR"
-vboxmanage setproperty machinefolder "$CACHEDIR"
-
-if [ -f "/mnt/tmp/$OVAFILE" ]; then
-    OVA="/mnt/tmp/$OVAFILE"
-elif [ -f "$LABDIR/$OVAFILE" ]; then
-    OVA="$LABDIR/$OVAFILE"
-else
-    fail "not found /mnt/tmp/$OVAFILE" \
-         "" \
-         "     Use: wget $DOWNLOAD_URL -O /mnt/tmp/$OVAFILE" \
-         "" \
-         "     Then execute this script again."
-fi
 
 IMPORTOPTS=()
 for i in "${!VMS[@]}"; do

@@ -66,7 +66,6 @@ securityonion-2.4.211-20260407.iso.sig
 prev.txt
 docs/~$-install-steps.docx
 docs/SO-install-steps-upd.docx
-.claude/settings.local.json
 docs/install/SO+kali-install-NAT Network.pdf
 docs/install/~$+kali-install-NAT Network.docx
 to-do/
@@ -77,7 +76,6 @@ marylin_ssh.pub
 id_rsa*
 id_ed25519*
 *.pem
-.claude/settings.local.json
 RTVE/*
 docs/useful/workspace/**/*
 docs/useful/workspace/mta/id-1.txt
@@ -89,4 +87,3 @@ docs/useful/workspace/mta/id-1.txt
 *.pcap.zip
 *.evtx
 lab-data/
-.claude/agents/*

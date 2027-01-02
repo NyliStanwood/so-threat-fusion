@@ -13,19 +13,26 @@
 # Needs 0.download-kali-bash.sh in the same folder as this script (both are in install/kali/ of the repository clone).
 # VNC password:   VNC_PASSWORD=... bash 5.kali-vbox-create.sh       (asked for if not set)
 # Run on bigtwin02 as marylin, no sudo. Guide: docs/install/kali-install-[upm-server-virtualbox].md
+# On a Windows PC (Git Bash), HOME_get-SO_env.sh runs it with that machine's settings: every
+# setting marked "env" can be overridden, e.g.  USE_VRDE=no START_TYPE=gui bash 5.kali-vbox-create.sh
 set -euo pipefail
 
 # --- Settings (NATNET, INTNET, BASE_FOLDER must match 1.so-vbox-create.sh) ---
-VM_NAME="kali-injector"        # same name as in LAB-get-securityOnion-vm
+VM_NAME="kali-injector"        # same name as in LAB_get-SO_env.sh
 OS_TYPE="Debian_64"
-CPUS=2
-MEMORY_MB=4096
-BASE_FOLDER="$HOME/VirtualBox VMs"
-DL_DIR="$HOME/isos/kali"       # download + extraction folder (no sudo for /mnt/hdd-group1)
+CPUS="${CPUS:-2}"                                  # env
+MEMORY_MB="${MEMORY_MB:-4096}"                     # env
+BASE_FOLDER="${BASE_FOLDER:-$HOME/VirtualBox VMs}" # env
+DL_DIR="${DL_DIR:-$HOME/isos/kali}"                # env. Download + extraction folder (no sudo for /mnt/hdd-group1)
 
 NATNET="so-net"                # management + internet: SOC web UI at https://10.0.2.6
 INTNET="internal-net"          # injection: seen by SO's monitoring NIC
+# env. Kali's so-net address, reserved in DHCP before its first boot (10.0.2.5, as on the server;
+# 10.0.2.15-.19 appear inside the EVTX samples). Empty = no reservation.
+KALI_IP_RESERVE="${KALI_IP_RESERVE-10.0.2.5}"
 
+USE_VRDE="${USE_VRDE:-yes}"    # env. "no" on a PC where Kali runs in a VirtualBox window
+START_TYPE="${START_TYPE:-headless}"   # env. How the snapshot stage starts Kali again (gui on a PC)
 VRDE_PORT=5902                 # Kali console (VNC), bound to 127.0.0.1 only (SO uses 5901)
 SSH_HOST_PORT=2223             # server port → Kali SSH (SO uses 2222)
 VNC_PASSWORD="${VNC_PASSWORD:-}"
@@ -39,6 +46,14 @@ DOWNLOAD_SCRIPT="${DOWNLOAD_SCRIPT:-$SCRIPT_DIR/0.download-kali-bash.sh}"
 LEASES="$HOME/.config/VirtualBox/$NATNET-Dhcpd.leases"
 SERVER="marylin@b5g-bigtwin02.dit.upm.es"
 KALI_7Z=""                     # set by get_image
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) ON_WINDOWS=yes
+                        # VirtualBox on Windows keeps its files in %USERPROFILE%\.VirtualBox
+                        if [ -n "${USERPROFILE:-}" ]; then
+                          LEASES="$(cygpath -u "$USERPROFILE")/.VirtualBox/$NATNET-Dhcpd.leases"
+                        fi ;;
+  *)                    ON_WINDOWS=no ;;
+esac
 
 # --- Helpers ----------------------------------------------------------------
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -95,7 +110,7 @@ extract_vdi() {
   cd "$DL_DIR"
   echo "==> Extracting the disk..."
   local z
-  for z in 7z 7za 7zr; do
+  for z in 7z 7za 7zr "/c/Program Files/7-Zip/7z.exe" "/c/Program Files (x86)/7-Zip/7z.exe"; do   # the last two: 7-Zip on Windows
     if command -v "$z" >/dev/null; then
       "$z" x -y "$KALI_7Z" '*.vdi' -r >/dev/null
       return
@@ -119,14 +134,15 @@ create_vm() {
     exit 1
   fi
   VBoxManage natnetwork list | grep -qw "$NATNET" \
-    || die "NAT Network '$NATNET' not found: create the SO VM first (1.so-vbox-create.sh)"
-  if ss -tln | grep -q "127.0.0.1:$VRDE_PORT "; then
+    || die "NAT Network '$NATNET' not found: create it first (1.so-vbox-create.sh, or HOME_get-SO_env.sh)"
+  if [ "$USE_VRDE" = "yes" ] && command -v ss >/dev/null 2>&1 && ss -tln | grep -q "127.0.0.1:$VRDE_PORT "; then
     die "port $VRDE_PORT is already in use on the server: change VRDE_PORT"
   fi
   local avail_mb
-  avail_mb=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
-  [ "$avail_mb" -ge $((MEMORY_MB + 2048)) ] \
-    || echo "WARNING: only ${avail_mb} MB RAM available; Kali needs $MEMORY_MB MB + headroom"
+  avail_mb=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || true)
+  if [ -n "$avail_mb" ] && [ "$avail_mb" -lt $((MEMORY_MB + 2048)) ]; then
+    echo "WARNING: only ${avail_mb} MB RAM available; Kali needs $MEMORY_MB MB + headroom"
+  fi
   echo "VirtualBox $(VBoxManage --version)"
 
   mkdir -p "$DL_DIR"
@@ -163,8 +179,19 @@ create_vm() {
     --nic1 natnetwork --nat-network1 "$NATNET" --nictype1 virtio --nicpromisc1 deny      --cableconnected1 on \
     --nic2 intnet     --intnet2 "$INTNET"      --nictype2 virtio --nicpromisc2 allow-all --cableconnected2 on
 
+  # --- Reserve Kali's so-net address (before its first boot) ---
+  if [ -n "$KALI_IP_RESERVE" ]; then
+    VBoxManage dhcpserver modify --network="$NATNET" --vm="$VM_NAME" --nic=1 --fixed-address="$KALI_IP_RESERVE" \
+      && echo "Reserved $KALI_IP_RESERVE for $VM_NAME (NIC 1) in the $NATNET DHCP server" \
+      || echo "WARNING: could not reserve $KALI_IP_RESERVE for $VM_NAME"
+    # a running DHCP server only loads the reservation after a restart
+    VBoxManage dhcpserver restart --network="$NATNET" 2>/dev/null || true
+  fi
+
   # --- Console (VNC Extension Pack, as for SO) ---
-  if VBoxManage list extpacks | grep -q "^Pack no.*VNC"; then
+  if [ "$USE_VRDE" != "yes" ]; then
+    echo "No remote console (USE_VRDE=$USE_VRDE): Kali runs in a VirtualBox window."
+  elif VBoxManage list extpacks | grep -q "^Pack no.*VNC"; then
     if [ -z "$VNC_PASSWORD" ]; then
       read -rsp "create a VNC console password for Kali (8 characters): " VNC_PASSWORD; echo
     fi
@@ -181,8 +208,26 @@ create_vm() {
   echo "Created '$VM_NAME':"
   VBoxManage showvminfo "$VM_NAME" --machinereadable \
     | grep -E '^(cpus|memory|vram|nic[12]|nat-network1|intnet2|nicpromisc[12]|vrde|vrdeport|vrdeaddress|"SATA-0-0")='
-  VBoxManage showvminfo "$VM_NAME" --machinereadable | grep -q "^\"SATA-0-0\"=\"$disk\"" \
+  # Match the file name: on Windows VBoxManage prints C:\...\kali-injector.vdi, not the Git Bash path
+  VBoxManage showvminfo "$VM_NAME" --machinereadable | grep -q "^\"SATA-0-0\"=\".*$VM_NAME\.vdi\"" \
     || die "the disk is not attached to SATA port 0"
+
+  if [ "$ON_WINDOWS" = yes ]; then
+    cat <<EOF
+
+Next steps (this PC):
+  1. Start Kali in a window:  VBoxManage startvm $VM_NAME --type gui   (HOME_get-SO_env.sh does it for you)
+  2. Log in as kali / kali, open a terminal:
+              passwd                                   # change the default password
+              sudo systemctl enable --now ssh
+              sudo nmcli device set eth1 managed no     # no DHCP noise (until reboot; lasting fix: guide 7.1)
+              sudo ip link set eth1 up
+              ip -br a                                  # eth0 must show $KALI_IP_RESERVE
+  3. Git Bash:  bash $0 forwards     (or run HOME_get-SO_env.sh again)
+EOF
+    [ -z "$KALI_7Z" ] || echo "The archive $DL_DIR/$KALI_7Z can be deleted once the VM works (keep it to re-create the VM without downloading)."
+    return
+  fi
 
   cat <<EOF
 
@@ -242,6 +287,20 @@ setup_forwards() {
     exit 1
   fi
 
+  if [ "$ON_WINDOWS" = yes ]; then
+    cat <<EOF
+  [OK] 127.0.0.1:$SSH_HOST_PORT → $kali_ip:22
+
+On this PC:
+  SSH:        ssh -p $SSH_HOST_PORT kali@127.0.0.1        (also VS Code Remote-SSH: host 127.0.0.1, port $SSH_HOST_PORT)
+  Copy in:    scp -P $SSH_HOST_PORT <file> kali@127.0.0.1:~/
+
+Then check section 8 of the Kali guide (SOC from Kali's browser, scapy frames on eth1 seen by SO), and run:
+  bash $0 snapshot      (or HOME_get-SO_env.sh again)
+EOF
+    return
+  fi
+
   cat <<EOF
   [OK] 127.0.0.1:$SSH_HOST_PORT → $kali_ip:22
 
@@ -291,7 +350,7 @@ take_snapshot() {
 
   VBoxManage snapshot "$VM_NAME" take "$SNAPSHOT" --description "Kali: password changed, SSH on, eth1 unmanaged + eth1-up unit"
   VBoxManage snapshot "$VM_NAME" list
-  VBoxManage startvm "$VM_NAME" --type headless
+  VBoxManage startvm "$VM_NAME" --type "$START_TYPE"
 }
 
 case "${1:-}" in

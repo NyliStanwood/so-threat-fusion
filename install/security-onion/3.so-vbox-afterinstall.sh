@@ -13,7 +13,16 @@ VM_NAME="so-standalone"
 NATNET="so-net"
 SNAPSHOT="clean-install"
 SHUTDOWN_TIMEOUT=600           # seconds to wait for a clean shutdown
+START_TYPE="${START_TYPE:-headless}"   # env: how to start the VM again after the snapshot (gui on a PC)
 LEASES="$HOME/.config/VirtualBox/$NATNET-Dhcpd.leases"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) ON_WINDOWS=yes
+                        # VirtualBox on Windows keeps its files in %USERPROFILE%\.VirtualBox
+                        if [ -n "${USERPROFILE:-}" ]; then
+                          LEASES="$(cygpath -u "$USERPROFILE")/.VirtualBox/$NATNET-Dhcpd.leases"
+                        fi ;;
+  *)                    ON_WINDOWS=no ;;
+esac
 
 is_running() { VBoxManage list runningvms | grep -q "^\"$VM_NAME\" "; }
 vminfo()     { VBoxManage showvminfo "$VM_NAME" --machinereadable | grep -q "$1"; }
@@ -65,7 +74,26 @@ setup_forwards() {
   forward so-web 8443 443
   forward so-ssh 2222 22
   sleep 1
-  ss -tln | grep -E ':(8443|2222) ' || echo "WARNING: ports 8443/2222 are not listening yet"
+  if command -v ss >/dev/null 2>&1; then
+    ss -tln | grep -E ':(8443|2222) ' || echo "WARNING: ports 8443/2222 are not listening yet"
+  else    # Git Bash: Windows' netstat
+    netstat -an 2>/dev/null | grep -E '127\.0\.0\.1:(8443|2222) .*LISTEN' || echo "WARNING: ports 8443/2222 are not listening yet"
+  fi
+
+  if [ "$ON_WINDOWS" = yes ]; then
+    cat <<EOM
+
+Port-forwards point to $SO_IP. On this PC:
+  SSH to SO:  ssh -p 2222 onionsec@127.0.0.1      (Git Bash; use the user you created in the installer)
+              (after a reinstall, first clear the old host key:  ssh-keygen -R "[127.0.0.1]:2222")
+  Web UI:     from the Kali VM's browser: https://$SO_IP
+              (Windows can't reach so-net, and SO redirects https://127.0.0.1:8443 to https://$SO_IP)
+
+Inside SO, check the services:  sudo so-status
+When they are healthy, run:     bash $0 snapshot
+EOM
+    return
+  fi
 
   cat <<EOM
 
@@ -120,7 +148,7 @@ take_snapshot() {
   fi
   VBoxManage snapshot "$VM_NAME" take "$SNAPSHOT" --description "SO 2.4.211 standalone, fresh setup"
   VBoxManage snapshot "$VM_NAME" list
-  VBoxManage startvm "$VM_NAME" --type headless
+  VBoxManage startvm "$VM_NAME" --type "$START_TYPE"
 }
 
 case "${1:-}" in

@@ -39,7 +39,7 @@ Options: `KALI_VERSION=2026.4` pins the image version (default: the latest), `VN
 
 | Resource | Value | Why |
 |---|---|---|
-| VM name | `kali-injector` | Same name as in the student script [LAB-get-securityOnion-vm](../../install/security-onion/LAB-get-securityOnion-vm) |
+| VM name | `kali-injector` | Same name as in the student script [LAB_get-SO_env.sh](../../install/security-onion/LAB_get-SO_env.sh) |
 | Image | Kali pre-built **VirtualBox** image (`.7z`), only its `.vdi` disk is used | No OS install needed. The VM is created with `VBoxManage` instead of registering Kali's `.vbox` file (see the note below) |
 | RAM / CPUs | 4 GB / 2 | Per-student estimate in [host-capacity-check.md](../capacity/host-capacity-check.md) |
 | Disk | The image's VDI (dynamically allocated, ~80 GB maximum, ~15 GB used) | |
@@ -399,6 +399,8 @@ scp -J marylin@b5g-bigtwin02.dit.upm.es -P 2223 .\scenario.pcap kali@127.0.0.1:~
 
 ### 7.1 Make the `eth1` setting permanent
 
+> **Scripted:** [6.kali-eth1-persist.sh](../../install/kali/6.kali-eth1-persist.sh) does both pieces below (run it inside Kali with `sudo bash`, it is safe to repeat). On the own PC, `HOME_get-SO_env.sh` sends it to Kali over the SSH forward before Kali's snapshot. Not tested yet (2027-01-01). The steps below stay as the manual reference.
+
 **Where: inside the Kali VM, over SSH** (the `ssh -J ... -p 2223` session above, so you can paste).
 
 Two pieces, so the `clean-install` snapshot (§9) keeps them too:
@@ -497,7 +499,7 @@ VBoxManage startvm "$VM_NAME" --type headless
 | Black screen or `No bootable medium` | The image may expect EFI. Power off, then `VBoxManage modifyvm kali-injector --firmware efi` and start again |
 | VNC pointer doesn't follow the mouse | Check `--mouse usbtablet` (§5.1) |
 | Screen resolution stuck / clipboard missing | Expected: VNC has no clipboard and the image's Guest Additions are built for VirtualBox 7. Use SSH (§7) for anything you'd rather paste |
-| `eth0` has no address | `VBoxManage natnetwork list` must show `so-net` enabled. Restart it: `VBoxManage natnetwork stop --netname so-net && VBoxManage natnetwork start --netname so-net`. If `start` says the DHCP server is already running, stop that process (see [VBox-useful.md §5](../useful/VBox-useful.md#5-network)) and start again. This also affects SO, so run `bash ~/so-threat-fusion/install/security-onion/4.so-vbox-fix-forwards.sh` afterwards |
+| `eth0` has no address (only `fe80::…`), often right after the first boot | First, toggle the VM's virtual cable from the host: `VBoxManage controlvm kali-injector setlinkstate1 off; sleep 3; VBoxManage controlvm kali-injector setlinkstate1 on` (on a Windows PC use `"/c/Program Files/Oracle/VirtualBox/VBoxManage.exe"` in Git Bash). `nmcli device connect eth0` only waits for a DHCP answer that doesn't come. This fixed it on the own PC on 2027-01-01, and SO's NIC lost its address the same way. If that fails: `VBoxManage natnetwork list` must show `so-net` enabled. Restart it: `VBoxManage natnetwork stop --netname so-net && VBoxManage natnetwork start --netname so-net`. If `start` says the DHCP server is already running, stop that process (see [VBox-useful.md §5](../useful/VBox-useful.md#5-network)) and start again. This also affects SO, so run `bash ~/so-threat-fusion/install/security-onion/4.so-vbox-fix-forwards.sh` afterwards |
 | `ssh -J ... -p 2223` ends with `Connection closed by UNKNOWN port 65535` | The jump worked, but nothing answered on Kali:22. On the server, run the banner test in §7. In the VNC console, check `ip -br a` (same IP as `KALI_IP`?) and `systemctl is-active ssh`. If it's `inactive`, run `sudo systemctl enable --now ssh`. If it's `failed`, see the reason with `sudo journalctl -u ssh -n 20`. For missing host keys, run `sudo ssh-keygen -A && sudo systemctl restart ssh`. If the IP changed, repeat §7. **If `sshd` is `active`, the IP is right, and the banner test still prints nothing,** the NAT service didn't pick up the new rule. Restart the NAT Network (row below), rerun `4.so-vbox-fix-forwards.sh`, and repeat §7. This fixed it on 2026-12-07 |
 | Scapy or `tcpreplay` on `eth1` fails with `OSError: [Errno 100] Network is down` | `eth1` is down (normal after a reboot without §7.1). Now: `sudo ip link set eth1 up`. For good: the `eth1-up` unit in [§7.1](#71-make-the-eth1-setting-permanent) |
 | SO doesn't see the Scapy packets from §8 | Check SO's NIC 2 is on `internal-net` with Allow All, and Kali's NIC 2 is on the same network name: `VBoxManage showvminfo <vm> --machinereadable \| grep intnet2` on both |
