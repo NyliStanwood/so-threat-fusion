@@ -39,6 +39,72 @@ def ask(runner, cmd):
     return answer or "unknown"
 
 
+class ListingResult(unittest.TestResult):
+    """Collects the results like unittest does, and also writes one line for each test.
+
+    unittest calls the add... methods below as the tests finish. Each line shows the
+    outcome and the first line of the test's docstring.
+    """
+
+    def __init__(self):
+        """Start with no lines."""
+        super().__init__()
+        self.lines = []
+        self.current_file = None
+        self.screen = sys.stdout  # kept, because buffer=True swaps sys.stdout during a test
+        self.buffer = True        # hide what a passing test prints
+
+    def show(self, line):
+        """Keep a line for the results file and print it now."""
+        self.lines.append(line)
+        print(line, file=self.screen)
+
+    def note(self, outcome, test, extra=""):
+        """Write the line of one test, with a heading when a new test file starts."""
+        name = type(test).__module__  # the file the test is in, without ".py"
+        if name != self.current_file:
+            self.current_file = name
+            module = sys.modules.get(name)
+            about = (module.__doc__ or "").strip() if module else ""
+            self.show("")
+            self.show(f"{name}: {about.splitlines()[0]}" if about else name)
+        # a test without a docstring is shown by its name
+        description = test.shortDescription() or test.id().split(".")[-1]
+        self.show(f"  {outcome:<6}{description}{extra}")  # <6: pad to 6 characters
+
+    def addSuccess(self, test):
+        """A test passed."""
+        super().addSuccess(test)
+        self.note("ok", test)
+
+    def addFailure(self, test, err):
+        """A check in a test was false."""
+        super().addFailure(test, err)
+        self.note("FAIL", test)
+
+    def addError(self, test, err):
+        """A test crashed."""
+        super().addError(test, err)
+        self.note("ERROR", test)
+
+    def addSkip(self, test, reason):
+        """A test wasn't run."""
+        super().addSkip(test, reason)
+        self.note("skip", test, f" ({reason})")
+
+
+def summary(result):
+    """The counts, then the traceback of every failed test, as a list of lines."""
+    lines = ["", f"run: {result.testsRun}, failed: {len(result.failures)}, "
+                 f"errors: {len(result.errors)}, skipped: {len(result.skipped)}"]
+    # Each entry is a pair: the test, and the traceback as text.
+    for test, details in result.failures + result.errors:
+        lines.append("")
+        lines.append(f"--- {test.id()}")
+        lines.append(details.rstrip())
+    return lines
+
+
 def report(level, result, seconds, runner, note):
     """Build the text of one results file. result is None when the level was skipped."""
     lines = [
@@ -53,13 +119,8 @@ def report(level, result, seconds, runner, note):
         lines.append("run: 0, failed: 0, errors: 0, skipped: 0")
     else:
         lines.append(f"seconds: {seconds:.1f}")
-        lines.append(f"run: {result.testsRun}, failed: {len(result.failures)}, "
-                     f"errors: {len(result.errors)}, skipped: {len(result.skipped)}")
-        # Each entry is a pair: the test, and the traceback as text.
-        for test, details in result.failures + result.errors:
-            lines.append("")
-            lines.append(f"--- {test.id()}")
-            lines.append(details.rstrip())
+        lines.extend(result.lines)  # one line per test
+        lines.extend(summary(result))
     return "\n".join(lines) + "\n"
 
 
@@ -82,11 +143,14 @@ def forget_modules(folder):
 
 
 def run_tests(folder):
-    """Find and run every test_*.py file in a folder. Return unittest's result."""
+    """Find and run every test_*.py file in a folder. Return the ListingResult."""
     old_path = list(sys.path)  # unittest adds the folder to it
     try:
         suite = unittest.TestLoader().discover(str(folder))
-        return unittest.TextTestRunner().run(suite)
+        result = ListingResult()
+        suite.run(result)
+        print("\n".join(summary(result)))
+        return result
     finally:
         sys.path[:] = old_path
         forget_modules(folder)

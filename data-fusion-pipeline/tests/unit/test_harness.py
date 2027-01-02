@@ -154,6 +154,15 @@ class HarnessTest(unittest.TestCase):
         self.assertIn(str(self.results_dir), out)  # the path is printed
         self.assertRegex(next(self.results_dir.iterdir()).name, r"^\d{4}-\d\d-\d\d-\d{4}-unit\.txt$")
 
+    def test_every_test_is_listed(self):
+        """AC5: the screen and the file name each test and its outcome."""
+        self.add_level("unit", RED)
+        _, out = self.run_harness("unit")
+        for text in (out, self.result_text("unit")):
+            for wanted in ("test_pretend_unit", "FAIL  test_broken", "ERROR test_error",
+                           "skip  test_skipped (not today)"):
+                self.assertIn(wanted, text)
+
     def test_unknown_commit_and_virt(self):
         """AC5: a program that fails gives "unknown"."""
         self.add_level("unit", GREEN)

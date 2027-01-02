@@ -1,0 +1,100 @@
+{
+  "dataset": "AIT Log Data Set V2 (AIT-LDS v2), AIT Austrian Institute of Technology with TU Wien",
+  "licence": "CC BY-NC-SA 4.0",
+  "citation": "Cite M. Landauer et al., Maintainable Log Datasets for Evaluation of Intrusion Detection Systems, IEEE TDSC, 2023 (doi:10.1109/TDSC.2022.3201582), and the second paper on the record (see 5.1.AIT-log-dataset.md, Citation).",
+  "record": "https://zenodo.org/records/19483937",
+  "record_api": "https://zenodo.org/api/records/19483937",
+  "download": "https://zenodo.org/records/19483937/files/{name}?download=1",
+  "record_note": "Zenodo publishes an MD5 for every file; the record API also gives the exact size. Pinned here from the record and checked on Kali (2026-12-31). For a new testbed, set size null: ait-download.py prints it on its first run, to paste here.",
+  "files": {
+    "russellmitchell.zip": {"size": 7132670599, "md5": "78e9b7d169b438f03816019b52ab3ff7"},
+    "russellmitchell_no-pcaps.zip": {"size": 522084364, "md5": "abb43a46c70939ad9f98669e3510d2b7"}
+  },
+  "testbeds": [
+    {
+      "id": "ait-1",
+      "title": "russellmitchell (AIT-LDS v2 testbed)",
+      "technique": ["T1133", "T1078", "T1046", "T1190", "T1505.003", "T1105", "T1110.002", "T1059.004", "T1548.003", "T1003.008", "T1048.003", "T1071.004"],
+      "technique_inferred": ["T1018", "T1595.003", "T1595.002", "T1082", "T1033", "T1049", "T1057", "T1552.001", "T1571"],
+      "testbed": "russellmitchell",
+      "zip": "russellmitchell.zip",
+      "zip_no_pcaps": "russellmitchell_no-pcaps.zip",
+      "simulation": ["2022-01-21", "2022-01-25"],
+      "attack": ["2022-01-24T03:01:00Z", "2022-01-24T04:39:00Z"],
+      "scans": "low",
+      "note": "The smallest testbed with PCAPs. Main attack 03:01-04:38 (VPN login as jhall, scans, wpDiscuz webshell, password cracking, reverse shell, su jhall, sudo cat /etc/shadow); DNSteal exfiltration from internal_share 01-21 00:00 to 01-24 13:50.",
+      "slice": {"start": 1642992300, "end": 1643000100, "utc": "2022-01-24 02:45-04:55"},
+      "pcap_sensors": {
+        "all": ["intranet_server", "internal_share", "inet-firewall", "vpn", "webserver", "mail", "cloud_share"],
+        "run1": ["intranet_server", "internal_share"],
+        "run2": ["intranet_server", "internal_share", "inet-firewall"],
+        "run3": ["intranet_server", "internal_share", "inet-firewall", "vpn", "webserver", "mail", "cloud_share"]
+      },
+      "pcap_glob": "gather/{sensor}/logs/suricata/log.pcap.*",
+      "slice_md5": {
+        "note": "MD5 of each slice cut by ait-analysis.py (editcap -F pcap, deterministic; measured 2026-12-31, the same as Annex A step 7's cut). For the reproducibility check.",
+        "intranet_server-log.pcap.1642684613.pcap": "f1ebf563a4dc9544f8ea48f3696d289e",
+        "internal_share-log.pcap.1642684613.pcap": "6b1d86e34eaef8f697f09b94f15176d5",
+        "inet-firewall-log.pcap.1642957916.pcap": "a07838829bfbbb0061d84daeeac798ec",
+        "vpn-log.pcap.1642964618.pcap": "28fcbb5f03917e38408cc887a688b845",
+        "webserver-log.pcap.1642684648.pcap": "b4498c9bf5865d6b4531f5dee8f8412a",
+        "mail-log.pcap.1642684586.pcap": "71deb5bfd44f9073f04f4388c07da2ee",
+        "cloud_share-log.pcap.1642684647.pcap": "ec8373c5c7cf02706d3ae73dda20405a"
+      },
+      "hosts": {
+        "intranet_server": {"name": "intranet-server", "hostname": "intranet-server", "ip": ["10.143.2.4"]},
+        "internal_share": {"name": "internal-share", "hostname": "internal-share", "ip": ["10.143.0.103"]},
+        "vpn": {"name": "vpn", "hostname": "vpn", "ip": ["172.19.131.174", "10.9.0.1"]},
+        "inet-firewall": {"name": "inet-firewall", "hostname": "inet-firewall", "ip": ["172.19.128.1", "192.168.230.4", "10.143.0.1"]}
+      },
+      "entities": {
+        "attacker_outside": "192.168.230.122",
+        "attacker_inside": "172.19.131.174",
+        "victim": "10.143.2.4",
+        "vpn_user": "jhall",
+        "reverse_shell_port": 47124,
+        "exfil_host": "10.143.0.103",
+        "exfil_domain": "kennedy-mendoza.info"
+      },
+      "host_logs": [
+        {"host": "intranet_server", "file": "logs/apache2/intranet.smith.russellmitchell.com-access.log.2",
+         "dataset": "apache.access", "route": "so-pipeline", "time": "apache-access", "end": 1643000100,
+         "extra": {"destination.ip": "10.143.2.4", "related.ip": ["10.143.2.4"]}, "step": 10},
+        {"host": "intranet_server", "file": "logs/apache2/intranet.smith.russellmitchell.com-error.log.2",
+         "dataset": "apache.error", "route": "so-pipeline", "time": "apache-error", "end": 1643000100,
+         "extra": {"destination.ip": "10.143.2.4", "related.ip": ["10.143.2.4"]}, "step": 15},
+        {"host": "intranet_server", "file": "logs/auth.log",
+         "dataset": "system.auth", "route": "so-pipeline", "time": "syslog", "end": 1643000100,
+         "extra": {"input.type": "log", "event.timezone": "UTC"}, "step": 11},
+        {"host": "intranet_server", "file": "logs/audit/audit.log",
+         "dataset": "auditd.log", "route": "so-pipeline", "time": "audit-epoch", "end": 1643000100,
+         "extra": {"input.type": "log"}, "step": 13},
+        {"host": "internal_share", "file": "logs/audit/audit.log",
+         "dataset": "auditd.log", "route": "so-pipeline", "time": "audit-epoch", "end": 1643032800,
+         "extra": {"input.type": "log"}, "step": 13},
+        {"host": "vpn", "file": "logs/openvpn.log",
+         "dataset": "openvpn.log", "route": "loader-parsed", "time": "openvpn", "end": 1643000100, "step": 12},
+        {"host": "inet-firewall", "file": "logs/dnsmasq.log",
+         "dataset": "dnsmasq.log", "route": "loader-parsed", "time": "syslog", "end": 1643032800, "step": 14}
+      ],
+      "not_loaded": [
+        {"host": "monitoring", "file": "logs/logstash/intranet-server/2022-01-24-system.cpu.log",
+         "why": "CPU metrics: SO isn't a metrics platform, the labs don't need them, the engine's plan has no metric features (Decisions log 2026-12-30). The 49 crack_passwords labels stay unmatched."}
+      ],
+      "expect": {
+        "note": "Suricata alerts measured in SO after import-now (run 1, 2026-12-29), by signature id. Steps 0 and 2-6 raise none.",
+        "intranet_server": [2009358, 2024364, 2002910, 2010935, 2010936, 2010937, 2010939, 2029340],
+        "internal_share": [2002910, 2010935, 2010936, 2010937, 2010939]
+      },
+      "so_counts": {
+        "note": "Events per data stream measured in SO (2026-12-30), for the reproducibility check.",
+        "logs-apache.access-ait": 8530,
+        "logs-apache.error-ait": 36,
+        "logs-system.auth-ait": 154,
+        "logs-auditd.log-ait": 2544,
+        "logs-openvpn.log-ait": 4423,
+        "logs-dnsmasq.log-ait": 254651
+      }
+    }
+  ]
+}

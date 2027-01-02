@@ -1,0 +1,151 @@
+{
+  "script": "install/kali/smoke-test.sh",
+  "doc": "docs/data-sources/0.2.Kali-smoke-tests.md",
+  "note": "Live traffic from Kali on eth1: nothing to download. Alerts measured on 2026-12-16. Keep in step with the script and the doc.",
+  "tests": [
+    {
+      "id": "smoke-1",
+      "title": "uid=0(root) in one UDP packet",
+      "technique": [],
+      "test": 1,
+      "sends": "one UDP packet holding 'uid=0(root)' (Scapy)",
+      "source_ip": "198.51.100.20",
+      "destination_ip": "192.168.100.10",
+      "destination_ports": [
+        50000
+      ],
+      "so_rules": [
+        "2100498"
+      ],
+      "so_alerts": {
+        "GPL ATTACK_RESPONSE id check returned root": 1
+      },
+      "sids": {
+        "GPL ATTACK_RESPONSE id check returned root": 2100498
+      }
+    },
+    {
+      "id": "smoke-2",
+      "title": "DNS query for a .su domain",
+      "technique": [],
+      "test": 2,
+      "sends": "one DNS query for update.example.su (Scapy)",
+      "source_ip": "192.168.100.10",
+      "destination_ip": "8.8.8.8",
+      "destination_ports": [
+        53
+      ],
+      "so_rules": [
+        "2014169"
+      ],
+      "so_alerts": {
+        "ET DNS Query for .su TLD (Soviet Union) Often Malware Related": 1
+      },
+      "sids": {
+        "ET DNS Query for .su TLD (Soviet Union) Often Malware Related": 2014169
+      }
+    },
+    {
+      "id": "smoke-3",
+      "title": "nmap SYN scan",
+      "technique": [
+        "T1046",
+        "T1595"
+      ],
+      "test": 3,
+      "sends": "nmap SYN scan, one SYN to each of 11 ports, window 1024",
+      "source_ip": "203.0.113.10",
+      "destination_ip": "192.168.100.20",
+      "destination_ports": [
+        21,
+        22,
+        23,
+        80,
+        443,
+        445,
+        1433,
+        1521,
+        3306,
+        3389,
+        5432
+      ],
+      "so_rules": [
+        "2009582",
+        "2010935",
+        "2010936",
+        "2010937",
+        "2010939"
+      ],
+      "so_alerts": {
+        "ET SCAN NMAP -sS window 1024": 1,
+        "ET SCAN Suspicious inbound to MSSQL port 1433": 1,
+        "ET SCAN Suspicious inbound to Oracle SQL port 1521": 1,
+        "ET SCAN Suspicious inbound to mySQL port 3306": 1,
+        "ET SCAN Suspicious inbound to PostgreSQL port 5432": 1
+      },
+      "sids": {
+        "ET SCAN NMAP -sS window 1024": 2009582,
+        "ET SCAN Suspicious inbound to MSSQL port 1433": 2010935,
+        "ET SCAN Suspicious inbound to Oracle SQL port 1521": 2010936,
+        "ET SCAN Suspicious inbound to mySQL port 3306": 2010937,
+        "ET SCAN Suspicious inbound to PostgreSQL port 5432": 2010939
+      },
+      "expected_zeek": {
+        "dataset": "zeek.conn",
+        "count": 11,
+        "connection_state": "S0",
+        "note": "From the doc; not checked in SO yet."
+      }
+    },
+    {
+      "id": "smoke-4",
+      "title": "SSH SYN burst over the rule's threshold",
+      "technique": [],
+      "test": 4,
+      "sends": "hping3: 3 SYNs to port 22, a 60 s pause, then 10",
+      "source_ip": "203.0.113.10",
+      "destination_ip": "192.168.100.20",
+      "destination_ports": [
+        22
+      ],
+      "so_rules": [
+        "2001219"
+      ],
+      "so_alerts": {
+        "ET SCAN Potential SSH Scan": 1
+      },
+      "sids": {
+        "ET SCAN Potential SSH Scan": 2001219
+      }
+    },
+    {
+      "id": "smoke-5",
+      "title": "HTTP download of a fake .exe",
+      "technique": [],
+      "test": 5,
+      "sends": "a crafted 10-packet HTTP session, replayed with tcpreplay",
+      "source_ip": "192.168.100.10",
+      "destination_ip": "198.51.100.80",
+      "destination_ports": [
+        80
+      ],
+      "so_rules": [
+        "2018959"
+      ],
+      "so_alerts": {
+        "ET INFO PE EXE or DLL Windows file download HTTP": 1,
+        "ET MALWARE Possible Malicious Invoice EXE": 1,
+        "ET HUNTING Suspicious Fake Windows User-Agent in HTTP Header": 1,
+        "ET INFO Executable Download from dotted-quad Host": 1,
+        "ET HUNTING SUSPICIOUS Dotted Quad Host MZ Response": 1
+      },
+      "sids": {
+        "ET INFO PE EXE or DLL Windows file download HTTP": 2018959,
+        "ET MALWARE Possible Malicious Invoice EXE": null,
+        "ET HUNTING Suspicious Fake Windows User-Agent in HTTP Header": 2063592,
+        "ET INFO Executable Download from dotted-quad Host": 2016141,
+        "ET HUNTING SUSPICIOUS Dotted Quad Host MZ Response": 2021076
+      }
+    }
+  ]
+}

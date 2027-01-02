@@ -20,8 +20,11 @@ There are no integration or regression tests yet.
 
 ## Results
 
+The screen shows one line per test, grouped by file: `ok`, `FAIL`, `ERROR` or `skip`, and what the test checks
+(the first line of its docstring, so write one for every test).
+
 Every run writes `~/lab-data/pipeline/test-results/<date>-<time>-<level>.txt` and prints its path:
-commit, Python version, machine, counts and the tracebacks of failed tests. Paste that file as proof.
+commit, Python version, machine, the same list, counts and the tracebacks of failed tests. Paste that file as proof.
 A second run in the same minute replaces it.
 
 The commit is `unknown` when the code isn't in a git clone, for example in the copy that
